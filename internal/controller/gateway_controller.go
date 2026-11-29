@@ -832,6 +832,9 @@ func (r *GatewayReconciler) buildContainer(ctx context.Context, gateway *corev1a
 			envVars = append(envVars, corev1.EnvVar{Name: "TELEMETRY_TRACING_OTLP_ENDPOINT", Value: otlp.Endpoint})
 		}
 	}
+	if tel != nil && tel.Enabled && tel.TeamFromClaim != "" {
+		envVars = append(envVars, corev1.EnvVar{Name: "TELEMETRY_TEAM_FROM_CLAIM", Value: tel.TeamFromClaim})
+	}
 
 	if gateway.Spec.Auth != nil && gateway.Spec.Auth.Enabled && gateway.Spec.Auth.OIDC != nil {
 		oidc := gateway.Spec.Auth.OIDC

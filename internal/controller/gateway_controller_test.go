@@ -1580,6 +1580,20 @@ var _ = Describe("Gateway server and telemetry configuration", func() {
 		Expect(container.Ports).To(ContainElement(corev1.ContainerPort{ContainerPort: 9464, Name: "metrics"}))
 	})
 
+	It("emits TELEMETRY_TEAM_FROM_CLAIM only when it is set", func() {
+		gw := gatewayWith(corev1alpha1.GatewaySpec{
+			Telemetry: &corev1alpha1.TelemetrySpec{Enabled: true, TeamFromClaim: "team"},
+		})
+		Expect(containerOf(gw).Env).To(ContainElement(corev1.EnvVar{Name: "TELEMETRY_TEAM_FROM_CLAIM", Value: "team"}))
+
+		unset := gatewayWith(corev1alpha1.GatewaySpec{
+			Telemetry: &corev1alpha1.TelemetrySpec{Enabled: true},
+		})
+		for _, e := range containerOf(unset).Env {
+			Expect(e.Name).NotTo(Equal("TELEMETRY_TEAM_FROM_CLAIM"))
+		}
+	})
+
 	It("probes over HTTPS on the single server port when TLS is enabled", func() {
 		container := containerOf(gatewayWith(corev1alpha1.GatewaySpec{
 			Server: &corev1alpha1.ServerSpec{Port: 8443, TLS: &corev1alpha1.TLSConfig{Enabled: true}},

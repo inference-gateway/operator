@@ -6793,6 +6793,13 @@ spec:
                         minimum: 1024
                         type: integer
                     type: object
+                  teamFromClaim:
+                    description: |-
+                      TeamFromClaim names the claim in the caller's verified bearer token whose
+                      string value becomes the team label of the gateway's own metrics
+                      (TELEMETRY_TEAM_FROM_CLAIM). Needs auth.enabled - without a verified
+                      token the label stays "unknown".
+                    type: string
                   traces:
                     description: Traces configures the tracing (spans) signal exporter.
                     properties:
@@ -15196,6 +15203,13 @@ spec:
                         minimum: 1024
                         type: integer
                     type: object
+                  teamFromClaim:
+                    description: |-
+                      TeamFromClaim names the claim in the caller's verified bearer token whose
+                      string value becomes the team label of the gateway's own metrics
+                      (TELEMETRY_TEAM_FROM_CLAIM). Needs auth.enabled - without a verified
+                      token the label stays "unknown".
+                    type: string
                   traces:
                     description: Traces configures the tracing (spans) signal exporter.
                     properties:
@@ -23559,6 +23573,13 @@ spec:
                         minimum: 1024
                         type: integer
                     type: object
+                  teamFromClaim:
+                    description: |-
+                      TeamFromClaim names the claim in the caller's verified bearer token whose
+                      string value becomes the team label of the gateway's own metrics
+                      (TELEMETRY_TEAM_FROM_CLAIM). Needs auth.enabled - without a verified
+                      token the label stays "unknown".
+                    type: string
                   traces:
                     description: Traces configures the tracing (spans) signal exporter.
                     properties:
