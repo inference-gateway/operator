@@ -197,6 +197,13 @@ type TelemetrySpec struct {
 	// +kubebuilder:default={enabled: false, port: 9464}
 	Metrics *MetricsSpec `json:"metrics,omitempty"`
 
+	// TeamFromClaim names the claim in the caller's verified bearer token whose
+	// string value becomes the team label of the gateway's own metrics
+	// (TELEMETRY_TEAM_FROM_CLAIM). Needs auth.enabled - without a verified
+	// token the label stays "unknown".
+	// +optional
+	TeamFromClaim string `json:"teamFromClaim,omitempty"`
+
 	// Receiver configures an OTLP receiver that the orchestrator exposes so
 	// that other processes (e.g. the gateway, A2A agents) can push spans to
 	// it. Only one process per pod can bind the receiver port - enabling both

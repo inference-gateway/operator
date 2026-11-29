@@ -1479,6 +1479,26 @@ on the gateway container when `telemetry.enabled` is `true` **and**
 example Jaeger's `:14268/api/traces`) are not supported - point the exporter at
 an OTLP receiver instead.
 
+**Team label on gateway metrics:**
+
+```yaml
+# Label the gateway's own metrics (token usage, request duration, tool calls,
+# cost) with a team read from each caller's verified bearer token.
+telemetry:
+  enabled: true
+  teamFromClaim: team
+auth:
+  enabled: true
+  provider: oidc
+```
+
+`telemetry.teamFromClaim` names the token claim whose string value becomes the
+`team` label, so one gateway serves many teams and each request is labelled with
+its own. The operator emits it as `TELEMETRY_TEAM_FROM_CLAIM` only when
+`telemetry.enabled` is `true` and the field is set. It needs `auth.enabled`, since
+the gateway reads the claim from the verified token - without it the label stays
+`unknown`.
+
 **Supported Backends:**
 
 - **Metrics**: Prometheus, Grafana, any OpenTelemetry-compatible backend
