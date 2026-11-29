@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.38.0](https://github.com/inference-gateway/operator/compare/v0.37.1...v0.38.0) (2026-11-29)
+
+### ✨ Features
+
+* **gateway:** add telemetry.teamFromClaim for the team label on metrics ([#374](https://github.com/inference-gateway/operator/issues/374)) ([475c6f2](https://github.com/inference-gateway/operator/commit/475c6f270fe3aaa75e923aa5b1047356a01195ce)), closes [#373](https://github.com/inference-gateway/operator/issues/373)
+
+### ♻️ Improvements
+
+* apply code readability guidelines ([#367](https://github.com/inference-gateway/operator/issues/367)) ([d351ee7](https://github.com/inference-gateway/operator/commit/d351ee7b5c3817366c6d3f7577a45dbf13e913ec))
+* **examples:** single-feature daemon and orchestrator examples ([#369](https://github.com/inference-gateway/operator/issues/369)) ([35a3a54](https://github.com/inference-gateway/operator/commit/35a3a54fb7bf7bae8ad6a8736ac48e320e147aa8))
+
+### 👷 CI
+
+* **deps:** bump sigs.k8s.io/controller-runtime ([#371](https://github.com/inference-gateway/operator/issues/371)) ([71f04f4](https://github.com/inference-gateway/operator/commit/71f04f4d82159d605b9df762dcfb105bd9e02c25))
+* **deps:** bump the github-actions group with 2 updates ([#372](https://github.com/inference-gateway/operator/issues/372)) ([3fa3c72](https://github.com/inference-gateway/operator/commit/3fa3c721241ae2d4aa9f880ea1b19e3ab68e9d98))
+
+### 📚 Documentation
+
+* **agents:** add code readability guidelines ([#365](https://github.com/inference-gateway/operator/issues/365)) ([16045b3](https://github.com/inference-gateway/operator/commit/16045b31518e90dc030cbae206eba70caa97c050))
+* **agents:** document gpu providers, shared pod spec and test CRD fetches ([#370](https://github.com/inference-gateway/operator/issues/370)) ([05c1991](https://github.com/inference-gateway/operator/commit/05c1991bf8d1b04a4515f5b9ba1f02b16fdcd7eb))
+
 ## [0.37.1](https://github.com/inference-gateway/operator/compare/v0.37.0...v0.37.1) (2026-11-17)
 
 ### 🐛 Bug Fixes
