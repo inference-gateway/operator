@@ -38,6 +38,7 @@ import (
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	types "k8s.io/apimachinery/pkg/types"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
+	ptr "k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client "sigs.k8s.io/controller-runtime/pkg/client"
 	controllerutil "sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -525,7 +526,7 @@ func (r *OrchestratorReconciler) reconcileDeployment(ctx context.Context, orch *
 		return nil, err
 	}
 
-	return r.createOrUpdateOrchestratorDeployment(ctx, deployment)
+	return createOrUpdateDeployment(ctx, r.Client, deployment)
 }
 
 // buildOrchestratorDeployment returns a singleton Deployment for the given Orchestrator.
@@ -539,7 +540,7 @@ func (r *OrchestratorReconciler) buildOrchestratorDeployment(orch *corev1alpha1.
 			Labels:    orchLabels,
 		},
 		Spec: appsv1.DeploymentSpec{
-			Replicas: int32Ptr(1),
+			Replicas: ptr.To(int32(1)),
 			Strategy: appsv1.DeploymentStrategy{
 				Type: appsv1.RecreateDeploymentStrategyType,
 			},
@@ -1009,92 +1010,6 @@ func mergeMissing(dst *map[string]string, want map[string]string) bool {
 		changed = true
 	}
 	return changed
-}
-
-// createOrUpdateOrchestratorDeployment creates the Deployment if missing, otherwise reconciles drift.
-func (r *OrchestratorReconciler) createOrUpdateOrchestratorDeployment(ctx context.Context, deployment *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	found := &appsv1.Deployment{}
-	err := r.Get(ctx, types.NamespacedName{Name: deployment.Name, Namespace: deployment.Namespace}, found)
-	if err != nil && apierrors.IsNotFound(err) {
-		logger.Info("creating orchestrator deployment", "Deployment.Name", deployment.Name)
-		if err = r.Create(ctx, deployment); err != nil {
-			return nil, err
-		}
-		return deployment, nil
-	} else if err != nil {
-		return nil, err
-	}
-
-	return r.updateOrchestratorDeploymentIfNeeded(ctx, deployment, found)
-}
-
-// updateOrchestratorDeploymentIfNeeded reconciles drift on replicas, strategy, selector, and pod template.
-func (r *OrchestratorReconciler) updateOrchestratorDeploymentIfNeeded(ctx context.Context, desired, found *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	for retries := 0; retries < 3; retries++ {
-		latest := &appsv1.Deployment{}
-		if err := r.Get(ctx, types.NamespacedName{Name: found.Name, Namespace: found.Namespace}, latest); err != nil {
-			return nil, err
-		}
-
-		needsUpdate := false
-		var changes []string
-
-		desiredReplicas := int32(1)
-		if latest.Spec.Replicas == nil || *latest.Spec.Replicas != desiredReplicas {
-			latest.Spec.Replicas = &desiredReplicas
-			needsUpdate = true
-			changes = append(changes, "replicas")
-		}
-
-		if latest.Spec.Strategy.Type != appsv1.RecreateDeploymentStrategyType {
-			latest.Spec.Strategy = appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}
-			needsUpdate = true
-			changes = append(changes, "strategy")
-		}
-
-		desiredTemplate := desired.Spec.Template.DeepCopy()
-		if desiredTemplate.Annotations == nil {
-			desiredTemplate.Annotations = map[string]string{}
-		}
-		for k, v := range latest.Spec.Template.Annotations {
-			if k == "kubectl.kubernetes.io/restartedAt" || k == "deployment.kubernetes.io/revision" {
-				desiredTemplate.Annotations[k] = v
-			}
-		}
-
-		if !reflect.DeepEqual(latest.Spec.Template, *desiredTemplate) {
-			latest.Spec.Template = *desiredTemplate
-			needsUpdate = true
-			changes = append(changes, "pod template")
-		}
-
-		if !reflect.DeepEqual(latest.Spec.Selector, desired.Spec.Selector) {
-			latest.Spec.Selector = desired.Spec.Selector
-			needsUpdate = true
-			changes = append(changes, "selector")
-		}
-
-		if !needsUpdate {
-			return latest, nil
-		}
-
-		logger.Info("updating orchestrator deployment", "Deployment.Name", desired.Name, "changes", changes)
-		if err := r.Update(ctx, latest); err != nil {
-			if apierrors.IsConflict(err) && retries < 2 {
-				logger.Info("deployment update conflict, retrying", "retry", retries+1)
-				time.Sleep(time.Millisecond * 100)
-				continue
-			}
-			return nil, err
-		}
-		return latest, nil
-	}
-
-	return nil, fmt.Errorf("failed to update orchestrator deployment after 3 retries due to conflicts")
 }
 
 // updateStatus reflects the workload's readiness and discovered agents/MCPs into Orchestrator status.
