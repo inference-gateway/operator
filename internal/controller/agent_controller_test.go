@@ -20,6 +20,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -736,6 +737,22 @@ var _ = Describe("Agent Controller", func() {
 
 			_, err := getAgentCard(&http.Client{Timeout: 2 * time.Second}, server.URL)
 			Expect(err).To(HaveOccurred())
+		})
+
+		It("returns an error when the card exceeds the size cap", func() {
+			chunk := []byte(strings.Repeat("a", 32<<10))
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"name":"`))
+				for written := 0; written <= maxAgentCardBytes; written += len(chunk) {
+					if _, err := w.Write(chunk); err != nil {
+						return
+					}
+				}
+			}))
+			defer server.Close()
+
+			_, err := getAgentCard(&http.Client{Timeout: 2 * time.Second}, server.URL)
+			Expect(err).To(MatchError(ContainSubstring("agent card exceeds")))
 		})
 	})
 

@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,10 +29,12 @@ import (
 	"time"
 )
 
-// defaultRunPodBaseURL is the RunPod REST API v1 base URL, and runPodHTTPTimeout bounds each call.
+// defaultRunPodBaseURL is the RunPod REST API v1 base URL. runPodHTTPTimeout bounds each
+// call's duration and maxRunPodResponseBytes its response size.
 const (
-	defaultRunPodBaseURL = "https://rest.runpod.io/v1"
-	runPodHTTPTimeout    = 30 * time.Second
+	defaultRunPodBaseURL   = "https://rest.runpod.io/v1"
+	runPodHTTPTimeout      = 30 * time.Second
+	maxRunPodResponseBytes = 4 << 20
 )
 
 // runPodProvider implements Provider against the RunPod REST API using only the
@@ -225,7 +228,10 @@ func (p *runPodProvider) do(ctx context.Context, method, path string, body, out 
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return resp.StatusCode, nil
 	}
-	data, err := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, maxRunPodResponseBytes))
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return resp.StatusCode, fmt.Errorf("runpod: response exceeds %d bytes", maxRunPodResponseBytes)
+	}
 	if err != nil {
 		return resp.StatusCode, err
 	}
