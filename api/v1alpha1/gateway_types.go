@@ -449,7 +449,7 @@ type ClientTLSConfig struct {
 // ProviderSpec contains configuration for a specific provider
 type ProviderSpec struct {
 	// Name of the secret
-	// +kubebuilder:validation:Required
+	// +required
 	Name string `json:"name"`
 
 	// Enable provider
@@ -585,12 +585,12 @@ type A2AAgent struct {
 	// as an alias the name must match ^[a-z0-9_-]+$ and be unique across static and
 	// discovered agents - otherwise the entry is rendered as a bare URL and the gateway
 	// derives an alias from the host.
-	// +kubebuilder:validation:Required
+	// +required
 	Name string `json:"name"`
 
 	// URL is the agent's base URL. Per-agent credentials go in the URL as basic auth.
 	// The gateway does not forward the caller's bearer token to agents.
-	// +kubebuilder:validation:Required
+	// +required
 	URL string `json:"url"`
 }
 
@@ -677,11 +677,11 @@ type MCPServer struct {
 	// To be used as an alias the name must match ^[a-z0-9_-]+$, be unique across static
 	// and discovered servers, and must not be the reserved alias "tools" - otherwise the
 	// entry is rendered as a bare URL and the gateway derives an alias from the host.
-	// +kubebuilder:validation:Required
+	// +required
 	Name string `json:"name"`
 
 	// Server URL
-	// +kubebuilder:validation:Required
+	// +required
 	URL string `json:"url"`
 }
 
@@ -923,12 +923,12 @@ type GatewayStatus struct {
 // GatewayCondition represents a condition of a Gateway deployment
 type GatewayCondition struct {
 	// Type of Gateway condition
-	// +kubebuilder:validation:Required
+	// +required
 	// +kubebuilder:validation:Enum=Available;Progressing;ReplicaFailure
 	Type string `json:"type"`
 
 	// Status of the condition (True, False, Unknown)
-	// +kubebuilder:validation:Required
+	// +required
 	// +kubebuilder:validation:Enum=True;False;Unknown
 	Status string `json:"status"`
 

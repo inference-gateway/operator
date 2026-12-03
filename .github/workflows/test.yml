@@ -35,22 +35,8 @@ jobs:
       - name: Install go-task
         uses: arduino/setup-task@v3.0.0
         with:
-          version: 3.48.0
+          version: 3.54.0
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install controller-gen and kustomize
-        run: |
-          CONTROLLER_GEN_VERSION=v0.20.1
-          KUSTOMIZE_VERSION=v5.8.1
-          ENVTEST_VERSION=release-0.23
-
-          go install sigs.k8s.io/controller-tools/cmd/controller-gen@${CONTROLLER_GEN_VERSION}
-          go install sigs.k8s.io/kustomize/kustomize/v5@${KUSTOMIZE_VERSION}
-          go install sigs.k8s.io/controller-runtime/tools/setup-envtest@${ENVTEST_VERSION}
-
-          controller-gen --version || (echo "controller-gen not installed" && exit 1)
-          kustomize version || (echo "kustomize not installed" && exit 1)
-          setup-envtest version || (echo "setup-envtest not installed" && exit 1)
 
       - name: Running Tests
         run: |
