@@ -526,6 +526,16 @@ var _ = Describe("buildOrchestratorDeployment with service discovery", func() {
 
 	r := &OrchestratorReconciler{}
 
+	It("runs the daemon as its non-root image user without capabilities", func() {
+		spec := r.buildOrchestratorDeployment(makeOrchestratorWithDiscovery(false), "", "").Spec.Template.Spec
+
+		Expect(*spec.SecurityContext.RunAsNonRoot).To(BeTrue())
+		Expect(*spec.SecurityContext.RunAsUser).To(Equal(daemonUID))
+		Expect(spec.SecurityContext.SeccompProfile.Type).To(Equal(corev1.SeccompProfileTypeRuntimeDefault))
+		Expect(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+		Expect(spec.Containers[0].SecurityContext.Capabilities.Drop).To(ConsistOf(corev1.Capability("ALL")))
+	})
+
 	It("does not mount agents configmap when service discovery is disabled", func() {
 		orch := makeOrchestratorWithDiscovery(false)
 		dep := r.buildOrchestratorDeployment(orch, "", "")

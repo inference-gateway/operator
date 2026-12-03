@@ -366,6 +366,7 @@ func (r *AgentReconciler) buildAgentDeployment(agent *corev1alpha1.Agent) *appsv
 		},
 	}
 
+	hardenPodTemplate(&deployment.Spec.Template)
 	agent.Spec.Pod.ApplyTo(&deployment.Spec.Template)
 	return deployment
 }

@@ -725,6 +725,7 @@ func (r *GatewayReconciler) buildDeployment(ctx context.Context, gateway *corev1
 		},
 	}
 
+	hardenPodTemplate(&deployment.Spec.Template)
 	gateway.Spec.Pod.ApplyTo(&deployment.Spec.Template)
 	r.setDeploymentReplicas(gateway, deployment, parked)
 	return deployment
