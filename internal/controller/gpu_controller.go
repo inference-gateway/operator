@@ -28,6 +28,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	meta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	types "k8s.io/apimachinery/pkg/types"
@@ -51,8 +52,6 @@ const (
 	gpuFailedRequeue       = 2 * time.Minute
 	gpuCleanupRequeue      = 30 * time.Second
 	gpuReadyMaxRequeue     = 60 * time.Second
-
-	readyConditionType = "Ready"
 )
 
 // GPUReconciler reconciles a GPU object by driving a pluggable provider through
@@ -180,7 +179,7 @@ func (r *GPUReconciler) provision(ctx context.Context, g *corev1alpha1.GPU, prov
 	expires := metav1.NewTime(now.Add(g.Spec.MaxRuntime.Duration))
 	g.Status.ExpiresAt = &expires
 	g.Status.Phase = corev1alpha1.GPUPhaseProvisioning
-	setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "Provisioning",
+	meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "Provisioning",
 		"allocation requested, waiting for infrastructure"))
 
 	logger.Info("provisioned gpu allocation", "gpu", g.Name, "instanceID", alloc.ID)
@@ -213,7 +212,7 @@ func (r *GPUReconciler) observe(ctx context.Context, g *corev1alpha1.GPU, provid
 		return r.observeRunning(ctx, g)
 	default:
 		g.Status.Phase = corev1alpha1.GPUPhaseStarting
-		setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "InfrastructureStarting",
+		meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "InfrastructureStarting",
 			"waiting for provider infrastructure to start"))
 		if err := r.persistStatus(ctx, g); err != nil {
 			return ctrl.Result{}, err
@@ -229,7 +228,7 @@ func (r *GPUReconciler) observeRunning(ctx context.Context, g *corev1alpha1.GPU)
 
 	if g.Status.URL == "" {
 		g.Status.Phase = corev1alpha1.GPUPhaseStarting
-		setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "EndpointPending",
+		meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "EndpointPending",
 			"infrastructure running, endpoint not yet resolved"))
 		if err := r.persistStatus(ctx, g); err != nil {
 			return ctrl.Result{}, err
@@ -246,7 +245,7 @@ func (r *GPUReconciler) observeRunning(ctx context.Context, g *corev1alpha1.GPU)
 	if probeErr := r.CheckReady(ctx, probeURL, token); probeErr != nil {
 		logger.V(1).Info("gpu endpoint not ready", "gpu", g.Name, "url", probeURL, "err", probeErr)
 		g.Status.Phase = corev1alpha1.GPUPhaseStarting
-		setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "EndpointNotReady",
+		meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "EndpointNotReady",
 			fmt.Sprintf("readiness probe failed: %v", probeErr)))
 		if err := r.persistStatus(ctx, g); err != nil {
 			return ctrl.Result{}, err
@@ -258,7 +257,7 @@ func (r *GPUReconciler) observeRunning(ctx context.Context, g *corev1alpha1.GPU)
 		return r.fail(ctx, g, "ConnectionSecretError", err)
 	}
 	g.Status.Phase = corev1alpha1.GPUPhaseReady
-	setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionTrue, "EndpointReady",
+	meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionTrue, "EndpointReady",
 		"inference endpoint responded to the readiness probe"))
 	if err := r.persistStatus(ctx, g); err != nil {
 		return ctrl.Result{}, err
@@ -275,7 +274,7 @@ func (r *GPUReconciler) expire(ctx context.Context, g *corev1alpha1.GPU, provide
 	if g.Status.InstanceID != "" {
 		if err := provider.Destroy(ctx, g.Status.InstanceID); err != nil {
 			g.Status.Phase = corev1alpha1.GPUPhaseTerminating
-			setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "TerminationFailed",
+			meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "TerminationFailed",
 				fmt.Sprintf("failed to release allocation: %v", err)))
 			_ = r.persistStatus(ctx, g)
 			return ctrl.Result{RequeueAfter: gpuCleanupRequeue}, nil
@@ -285,7 +284,7 @@ func (r *GPUReconciler) expire(ctx context.Context, g *corev1alpha1.GPU, provide
 	g.Status.InstanceID = ""
 	g.Status.URL = ""
 	g.Status.Phase = corev1alpha1.GPUPhaseExpired
-	setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "Expired",
+	meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "Expired",
 		"allocation released after reaching MaxRuntime"))
 	if err := r.persistStatus(ctx, g); err != nil {
 		return ctrl.Result{}, err
@@ -307,14 +306,14 @@ func (r *GPUReconciler) finalize(ctx context.Context, g *corev1alpha1.GPU) (ctrl
 		provider, err := r.providerFor(ctx, g)
 		if err != nil {
 			logger.Error(err, "cannot build provider for cleanup; keeping finalizer", "gpu", g.Name)
-			setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "CleanupBlocked",
+			meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "CleanupBlocked",
 				fmt.Sprintf("cannot release allocation %s: %v", g.Status.InstanceID, err)))
 			_ = r.persistStatus(ctx, g)
 			return ctrl.Result{RequeueAfter: gpuCleanupRequeue}, nil
 		}
 		if err := provider.Destroy(ctx, g.Status.InstanceID); err != nil {
 			logger.Error(err, "failed to release allocation; keeping finalizer", "gpu", g.Name)
-			setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "CleanupFailed",
+			meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, "CleanupFailed",
 				fmt.Sprintf("failed to release allocation %s: %v", g.Status.InstanceID, err)))
 			_ = r.persistStatus(ctx, g)
 			return ctrl.Result{RequeueAfter: gpuCleanupRequeue}, nil
@@ -334,7 +333,7 @@ func (r *GPUReconciler) finalize(ctx context.Context, g *corev1alpha1.GPU) (ctrl
 func (r *GPUReconciler) fail(ctx context.Context, g *corev1alpha1.GPU, reason string, cause error) (ctrl.Result, error) {
 	log.FromContext(ctx).Error(cause, "gpu reconcile failed", "gpu", g.Name, "reason", reason)
 	g.Status.Phase = corev1alpha1.GPUPhaseFailed
-	setCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, reason, cause.Error()))
+	meta.SetStatusCondition(&g.Status.Conditions, r.condition(g, metav1.ConditionFalse, reason, cause.Error()))
 	if err := r.persistStatus(ctx, g); err != nil {
 		return ctrl.Result{}, err
 	}
