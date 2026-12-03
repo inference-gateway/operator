@@ -40,6 +40,9 @@ const namespace = "inference-gateway-system"
 // namespace where the test resources are created
 const testNamespace = "inference-gateway"
 
+// defaultGatewayImage is the CRD default for spec.image on a Gateway.
+const defaultGatewayImage = "ghcr.io/inference-gateway/inference-gateway:0.69.1"
+
 var _ = Describe("Operator", Ordered, func() {
 	var controllerPodName string
 
@@ -444,7 +447,7 @@ spec:
 						"-o", "jsonpath={.spec.template.spec.containers[0].image}")
 					output, err := utils.Run(cmd)
 					g.Expect(err).NotTo(HaveOccurred(), "Failed to get container image")
-					g.Expect(output).To(Equal("ghcr.io/inference-gateway/inference-gateway:latest"), "Incorrect image in deployment")
+					g.Expect(output).To(Equal(defaultGatewayImage), "Incorrect image in deployment")
 
 					cmd = exec.Command("kubectl", "get", "deployment", deploymentName, "-n", gatewayNamespace,
 						"-o", "jsonpath={.spec.template.spec.containers[0].ports[0].containerPort}")
