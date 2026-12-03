@@ -100,7 +100,7 @@ type MCPTLSConfig struct {
 	Enabled bool `json:"enabled,omitempty"`
 
 	// SecretName is the name of the secret that contains the TLS certificate and key.
-	// +kubebuilder:validation:Required
+	// +required
 	SecretName string `json:"secretName"`
 }
 
