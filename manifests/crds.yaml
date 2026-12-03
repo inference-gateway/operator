@@ -8570,7 +8570,7 @@ spec:
                     type: boolean
                 type: object
               image:
-                default: ghcr.io/inference-gateway/inference-gateway:latest
+                default: ghcr.io/inference-gateway/inference-gateway:0.69.1
                 description: Image is the container image to use for the gateway deployment
                 type: string
               mcp:

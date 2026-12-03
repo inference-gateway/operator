@@ -36,6 +36,7 @@ import (
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	types "k8s.io/apimachinery/pkg/types"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
+	ptr "k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client "sigs.k8s.io/controller-runtime/pkg/client"
 	controllerutil "sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -356,7 +357,13 @@ const oidcCACertPath = "/usr/local/share/ca-certificates/oidc-ca.crt"
 // spec.routing.config. tlsMountDir holds the conventional inference-gateway-tls Secret when
 // spec.server.tls sets no certificateRef/keyRef, and the other tls*MountDir paths hold the
 // spec.server.tls refs (inbound) and spec.client.tls material (calls to providers).
+// gatewayHomeDir is the image's nonroot HOME, kept writable for the ~/.infer TTS and
+// lip-sync cache despite the read-only root filesystem.
 const (
+	defaultGatewayImage   = "ghcr.io/inference-gateway/inference-gateway:0.69.1"
+	gatewayHomeVolumeName = "inference-gateway-home"
+	gatewayHomeDir        = "/home/nonroot"
+
 	modelRoutingConfigDir = "/etc/inference-gateway/routing"
 	modelRoutingInlineKey = "routing.yaml"
 	guardrailsPolicyDir   = "/etc/inference-gateway/guardrails"
@@ -725,9 +732,23 @@ func (r *GatewayReconciler) buildDeployment(ctx context.Context, gateway *corev1
 	}
 
 	hardenPodTemplate(&deployment.Spec.Template)
+	mountGatewayHome(&deployment.Spec.Template)
 	gateway.Spec.Pod.ApplyTo(&deployment.Spec.Template)
 	r.setDeploymentReplicas(gateway, deployment, parked)
 	return deployment
+}
+
+// mountGatewayHome backs the gateway's HOME with an emptyDir owned by the nonroot
+// group, so the ~/.infer cache stays writable on a read-only root filesystem.
+func mountGatewayHome(template *corev1.PodTemplateSpec) {
+	template.Spec.SecurityContext.FSGroup = ptr.To(nonRootUID)
+	template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{
+		Name:         gatewayHomeVolumeName,
+		VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+	})
+	container := &template.Spec.Containers[0]
+	container.VolumeMounts = append(container.VolumeMounts,
+		corev1.VolumeMount{Name: gatewayHomeVolumeName, MountPath: gatewayHomeDir})
 }
 
 // buildContainer creates the main container specification with custom volume mounts
@@ -736,7 +757,7 @@ func (r *GatewayReconciler) buildContainer(ctx context.Context, gateway *corev1a
 
 	image := gateway.Spec.Image
 	if image == "" {
-		image = "ghcr.io/inference-gateway/inference-gateway:latest"
+		image = defaultGatewayImage
 	}
 
 	resources := corev1.ResourceRequirements{

@@ -50,6 +50,7 @@ plugins:
       verifyConditions: true
 
   - "./.github/semantic-release/pin-operator-image.cjs"
+  - "./.github/semantic-release/pin-gateway-image.cjs"
 
   - - "@semantic-release/github"
     - assets:
@@ -144,5 +145,10 @@ plugins:
     - assets:
         - CHANGELOG.md
         - config/environments/prod/kustomization.yaml
+        - api/v1alpha1/gateway_types.go
+        - internal/controller/gateway_controller.go
+        - test/e2e/e2e_test.go
+        - config/crd/bases/core.inference-gateway.com_gateways.yaml
+        - manifests/crds.yaml
         - manifests/install.yaml
       message: "chore(release): 🔖 ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"

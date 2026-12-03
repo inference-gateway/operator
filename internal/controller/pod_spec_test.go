@@ -124,7 +124,7 @@ var _ = Describe("spec.pod customization", func() {
 	)
 
 	DescribeTable("leaves the pod template untouched when spec.pod is unset",
-		func(build func(*corev1alpha1.PodSpec) corev1.PodTemplateSpec) {
+		func(build func(*corev1alpha1.PodSpec) corev1.PodTemplateSpec, volumeNames []string) {
 			template := build(nil)
 
 			Expect(template.Labels).To(Equal(map[string]string{"app": "workload"}))
@@ -134,18 +134,34 @@ var _ = Describe("spec.pod customization", func() {
 			Expect(template.Spec.Affinity).To(BeNil())
 			Expect(template.Spec.Containers).To(HaveLen(1))
 			Expect(template.Spec.InitContainers).To(BeEmpty())
-			Expect(template.Spec.Volumes).To(ConsistOf(HaveField("Name", scratchVolumeName)))
+			Expect(template.Spec.Volumes).To(HaveLen(len(volumeNames)))
+			for _, name := range volumeNames {
+				Expect(template.Spec.Volumes).To(ContainElement(HaveField("Name", name)))
+			}
 		},
-		Entry("Gateway", gatewayTemplate),
-		Entry("Agent", agentTemplate),
-		Entry("MCP", mcpTemplate),
+		Entry("Gateway", gatewayTemplate, []string{scratchVolumeName, gatewayHomeVolumeName}),
+		Entry("Agent", agentTemplate, []string{scratchVolumeName}),
+		Entry("MCP", mcpTemplate, []string{scratchVolumeName}),
 	)
+
+	It("gives the gateway a writable nonroot HOME owned by its fsGroup", func() {
+		template := gatewayTemplate(nil)
+
+		Expect(*template.Spec.SecurityContext.FSGroup).To(Equal(nonRootUID))
+		Expect(template.Spec.Containers[0].Image).To(Equal(defaultGatewayImage))
+		Expect(template.Spec.Containers[0].VolumeMounts).To(ContainElement(
+			corev1.VolumeMount{Name: gatewayHomeVolumeName, MountPath: "/home/nonroot"}))
+		Expect(template.Spec.Volumes).To(ContainElement(SatisfyAll(
+			HaveField("Name", gatewayHomeVolumeName),
+			HaveField("VolumeSource.EmptyDir", Not(BeNil())))))
+	})
 
 	DescribeTable("defaults to restricted security contexts",
 		func(build func(*corev1alpha1.PodSpec) corev1.PodTemplateSpec) {
 			template := build(nil)
 
-			Expect(template.Spec.SecurityContext).To(Equal(restrictedPodSecurityContext(nonRootUID)))
+			Expect(*template.Spec.SecurityContext.RunAsUser).To(Equal(nonRootUID))
+			Expect(*template.Spec.SecurityContext.RunAsGroup).To(Equal(nonRootUID))
 			Expect(*template.Spec.SecurityContext.RunAsNonRoot).To(BeTrue())
 			Expect(template.Spec.SecurityContext.SeccompProfile.Type).To(Equal(corev1.SeccompProfileTypeRuntimeDefault))
 
