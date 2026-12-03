@@ -281,27 +281,10 @@ func (r *OrchestratorReconciler) reconcileAgentsConfigMap(ctx context.Context, o
 
 // discoverAgents lists Agent CRs in the configured namespace filtered by the label selector.
 func (r *OrchestratorReconciler) discoverAgents(ctx context.Context, orch *corev1alpha1.Orchestrator) ([]corev1alpha1.Agent, error) {
-	ns := orch.Spec.A2A.ServiceDiscovery.Namespace
-	if ns == "" {
-		ns = orch.Namespace
-	}
-
-	listOpts := []client.ListOption{client.InNamespace(ns)}
-
-	if orch.Spec.A2A.ServiceDiscovery.Selector != nil {
-		selector, err := metav1.LabelSelectorAsSelector(orch.Spec.A2A.ServiceDiscovery.Selector)
-		if err != nil {
-			return nil, fmt.Errorf("invalid label selector: %w", err)
-		}
-		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: selector})
-	}
-
+	sd := orch.Spec.A2A.ServiceDiscovery
 	var agentList corev1alpha1.AgentList
-	if err := r.List(ctx, &agentList, listOpts...); err != nil {
-		return nil, err
-	}
-
-	return agentList.Items, nil
+	err := listDiscovered(ctx, r, orch.Namespace, serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}, &agentList)
+	return agentList.Items, err
 }
 
 // discoveredAgentURL returns the in-cluster Service URL of a discovered Agent.
@@ -411,30 +394,13 @@ func (r *OrchestratorReconciler) reconcileMCPsConfigMap(ctx context.Context, orc
 // discoverMCPs lists MCP CRs in the configured namespace filtered by the label
 // selector, none while discovery is off.
 func (r *OrchestratorReconciler) discoverMCPs(ctx context.Context, orch *corev1alpha1.Orchestrator) ([]corev1alpha1.MCP, error) {
-	if !orch.Spec.MCP.ServiceDiscovery.Enabled {
+	sd := orch.Spec.MCP.ServiceDiscovery
+	if !sd.Enabled {
 		return nil, nil
 	}
-	ns := orch.Spec.MCP.ServiceDiscovery.Namespace
-	if ns == "" {
-		ns = orch.Namespace
-	}
-
-	listOpts := []client.ListOption{client.InNamespace(ns)}
-
-	if orch.Spec.MCP.ServiceDiscovery.Selector != nil {
-		selector, err := metav1.LabelSelectorAsSelector(orch.Spec.MCP.ServiceDiscovery.Selector)
-		if err != nil {
-			return nil, fmt.Errorf("invalid label selector: %w", err)
-		}
-		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: selector})
-	}
-
 	var mcpList corev1alpha1.MCPList
-	if err := r.List(ctx, &mcpList, listOpts...); err != nil {
-		return nil, err
-	}
-
-	return mcpList.Items, nil
+	err := listDiscovered(ctx, r, orch.Namespace, serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}, &mcpList)
+	return mcpList.Items, err
 }
 
 // rendersMCPs reports whether the operator writes the pod's mcp.yaml: MCP is on
@@ -1104,59 +1070,48 @@ func discoverySelects(selector *metav1.LabelSelector, objLabels map[string]strin
 }
 
 // agentToOrchestratorRequests maps an Agent event to the set of Orchestrator reconcile requests
-// whose service discovery configuration selects that Agent.
-//
-//nolint:dupl // parallel to mcpToOrchestratorRequests, generics would hurt readability
+// whose A2A service discovery configuration selects that Agent.
 func (r *OrchestratorReconciler) agentToOrchestratorRequests(ctx context.Context, obj client.Object) []ctrl.Request {
-	agent, ok := obj.(*corev1alpha1.Agent)
-	if !ok {
+	if _, ok := obj.(*corev1alpha1.Agent); !ok {
 		return nil
 	}
-
-	var orchList corev1alpha1.OrchestratorList
-	if err := r.List(ctx, &orchList); err != nil {
-		return nil
-	}
-
-	var requests []ctrl.Request
-	for _, orch := range orchList.Items {
-		if !orch.Spec.A2A.Enabled || !orch.Spec.A2A.ServiceDiscovery.Enabled {
-			continue
-		}
-
-		ns := orch.Spec.A2A.ServiceDiscovery.Namespace
-		if ns == "" {
-			ns = orch.Namespace
-		}
-
-		if ns != agent.Namespace {
-			continue
-		}
-
-		if !discoverySelects(orch.Spec.A2A.ServiceDiscovery.Selector, agent.Labels) {
-			continue
-		}
-
-		requests = append(requests, ctrl.Request{
-			NamespacedName: types.NamespacedName{
-				Name:      orch.Name,
-				Namespace: orch.Namespace,
-			},
-		})
-	}
-	return requests
+	return r.orchestratorsSelecting(ctx, obj, orchestratorA2ADiscovery)
 }
 
 // mcpToOrchestratorRequests maps an MCP event to the set of Orchestrator reconcile requests
 // whose MCP service discovery configuration selects that MCP.
-//
-//nolint:dupl // parallel to agentToOrchestratorRequests, generics would hurt readability
 func (r *OrchestratorReconciler) mcpToOrchestratorRequests(ctx context.Context, obj client.Object) []ctrl.Request {
-	mcp, ok := obj.(*corev1alpha1.MCP)
-	if !ok {
+	if _, ok := obj.(*corev1alpha1.MCP); !ok {
 		return nil
 	}
+	return r.orchestratorsSelecting(ctx, obj, orchestratorMCPDiscovery)
+}
 
+// orchestratorA2ADiscovery returns the active A2A service discovery of an Orchestrator, nil when off.
+func orchestratorA2ADiscovery(orch *corev1alpha1.Orchestrator) *serviceDiscovery {
+	sd := orch.Spec.A2A.ServiceDiscovery
+	if !orch.Spec.A2A.Enabled || !sd.Enabled {
+		return nil
+	}
+	return &serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}
+}
+
+// orchestratorMCPDiscovery returns the active MCP service discovery of an Orchestrator, nil when off.
+func orchestratorMCPDiscovery(orch *corev1alpha1.Orchestrator) *serviceDiscovery {
+	sd := orch.Spec.MCP.ServiceDiscovery
+	if !orch.Spec.MCP.Enabled || !sd.Enabled {
+		return nil
+	}
+	return &serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}
+}
+
+// orchestratorsSelecting maps a watched object to the Orchestrators whose service discovery,
+// read through the given accessor, matches that object's namespace and labels.
+func (r *OrchestratorReconciler) orchestratorsSelecting(
+	ctx context.Context,
+	obj client.Object,
+	discovery func(*corev1alpha1.Orchestrator) *serviceDiscovery,
+) []ctrl.Request {
 	var orchList corev1alpha1.OrchestratorList
 	if err := r.List(ctx, &orchList); err != nil {
 		return nil
@@ -1164,23 +1119,9 @@ func (r *OrchestratorReconciler) mcpToOrchestratorRequests(ctx context.Context, 
 
 	var requests []ctrl.Request
 	for _, orch := range orchList.Items {
-		if !orch.Spec.MCP.Enabled || !orch.Spec.MCP.ServiceDiscovery.Enabled {
+		if !selectsObject(discovery(&orch), orch.Namespace, obj) {
 			continue
 		}
-
-		ns := orch.Spec.MCP.ServiceDiscovery.Namespace
-		if ns == "" {
-			ns = orch.Namespace
-		}
-
-		if ns != mcp.Namespace {
-			continue
-		}
-
-		if !discoverySelects(orch.Spec.MCP.ServiceDiscovery.Selector, mcp.Labels) {
-			continue
-		}
-
 		requests = append(requests, ctrl.Request{
 			NamespacedName: types.NamespacedName{
 				Name:      orch.Name,

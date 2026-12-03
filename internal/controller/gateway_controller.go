@@ -33,7 +33,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	resource "k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	labels "k8s.io/apimachinery/pkg/labels"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	types "k8s.io/apimachinery/pkg/types"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
@@ -2061,27 +2060,9 @@ func (r *GatewayReconciler) assembleA2AAgentEntries(ctx context.Context, gateway
 // discoverAgents lists Agent CRs in the configured namespace filtered by the label selector.
 func (r *GatewayReconciler) discoverAgents(ctx context.Context, gateway *corev1alpha1.Gateway) ([]corev1alpha1.Agent, error) {
 	sd := gateway.Spec.A2A.ServiceDiscovery
-	ns := sd.Namespace
-	if ns == "" {
-		ns = gateway.Namespace
-	}
-
-	listOpts := []client.ListOption{client.InNamespace(ns)}
-
-	if sd.Selector != nil {
-		selector, err := metav1.LabelSelectorAsSelector(sd.Selector)
-		if err != nil {
-			return nil, fmt.Errorf("invalid label selector: %w", err)
-		}
-		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: selector})
-	}
-
 	var agentList corev1alpha1.AgentList
-	if err := r.List(ctx, &agentList, listOpts...); err != nil {
-		return nil, err
-	}
-
-	return agentList.Items, nil
+	err := listDiscovered(ctx, r, gateway.Namespace, serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}, &agentList)
+	return agentList.Items, err
 }
 
 // gatewayAgentURL returns the URL for an Agent CR. It prefers the card URL the Agent
@@ -2106,34 +2087,46 @@ func (r *GatewayReconciler) agentToGatewayRequests(ctx context.Context, obj clie
 // discoverMCPs lists MCP CRs in the configured namespace filtered by the label selector.
 func (r *GatewayReconciler) discoverMCPs(ctx context.Context, gateway *corev1alpha1.Gateway) ([]corev1alpha1.MCP, error) {
 	sd := gateway.Spec.MCP.ServiceDiscovery
-	ns := sd.Namespace
-	if ns == "" {
-		ns = gateway.Namespace
-	}
-
-	listOpts := []client.ListOption{client.InNamespace(ns)}
-
-	if sd.Selector != nil {
-		selector, err := metav1.LabelSelectorAsSelector(sd.Selector)
-		if err != nil {
-			return nil, fmt.Errorf("invalid label selector: %w", err)
-		}
-		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: selector})
-	}
-
 	var mcpList corev1alpha1.MCPList
-	if err := r.List(ctx, &mcpList, listOpts...); err != nil {
-		return nil, err
-	}
-
-	return mcpList.Items, nil
+	err := listDiscovered(ctx, r, gateway.Namespace, serviceDiscovery{namespace: sd.Namespace, selector: sd.Selector}, &mcpList)
+	return mcpList.Items, err
 }
 
 // serviceDiscovery is the namespace-and-selector view both spec.mcp.serviceDiscovery
-// and spec.a2a.serviceDiscovery reduce to once they are known to be enabled.
+// and spec.a2a.serviceDiscovery reduce to once they are known to be enabled, on a
+// Gateway or an Orchestrator. An empty namespace means the owner's namespace.
 type serviceDiscovery struct {
 	namespace string
 	selector  *metav1.LabelSelector
+}
+
+// namespaceFor returns the namespace the discovery searches for an owner in ownerNamespace.
+func (sd serviceDiscovery) namespaceFor(ownerNamespace string) string {
+	if sd.namespace == "" {
+		return ownerNamespace
+	}
+	return sd.namespace
+}
+
+// listDiscovered lists into list the CRs a service discovery selects for an owner in ownerNamespace.
+func listDiscovered(ctx context.Context, c client.Reader, ownerNamespace string, sd serviceDiscovery, list client.ObjectList) error {
+	listOpts := []client.ListOption{client.InNamespace(sd.namespaceFor(ownerNamespace))}
+	if sd.selector != nil {
+		selector, err := metav1.LabelSelectorAsSelector(sd.selector)
+		if err != nil {
+			return fmt.Errorf("invalid label selector: %w", err)
+		}
+		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: selector})
+	}
+	return c.List(ctx, list, listOpts...)
+}
+
+// selectsObject reports whether an active service discovery of an owner in ownerNamespace
+// selects obj. A nil discovery, meaning discovery is off, selects nothing.
+func selectsObject(sd *serviceDiscovery, ownerNamespace string, obj client.Object) bool {
+	return sd != nil &&
+		sd.namespaceFor(ownerNamespace) == obj.GetNamespace() &&
+		discoverySelects(sd.selector, obj.GetLabels())
 }
 
 // mcpDiscovery returns the active MCP service discovery of a Gateway, nil when off.
@@ -2174,26 +2167,9 @@ func (r *GatewayReconciler) gatewaysSelecting(
 
 	var requests []ctrl.Request
 	for _, gateway := range gwList.Items {
-		sd := discovery(&gateway)
-		if sd == nil {
+		if !selectsObject(discovery(&gateway), gateway.Namespace, obj) {
 			continue
 		}
-
-		ns := sd.namespace
-		if ns == "" {
-			ns = gateway.Namespace
-		}
-		if ns != obj.GetNamespace() {
-			continue
-		}
-
-		if sd.selector != nil {
-			selector, err := metav1.LabelSelectorAsSelector(sd.selector)
-			if err != nil || !selector.Matches(labels.Set(obj.GetLabels())) {
-				continue
-			}
-		}
-
 		requests = append(requests, ctrl.Request{
 			NamespacedName: types.NamespacedName{
 				Name:      gateway.Name,
