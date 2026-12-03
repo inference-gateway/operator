@@ -86,6 +86,8 @@ jobs:
     with:
       language: "go"
       prettier: true
+      kubernetes: true
+      extra-tools: "Bash(helm:*),Bash(kubectl:*),Bash(k3d:*),Bash(ctlptl:*),Bash(docker:*),Bash(curl:*)"
       plugins: |
         DietrichGebert/ponytail
       browser: ${{ inputs.browser || false }}
