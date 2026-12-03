@@ -26,7 +26,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
@@ -623,7 +622,7 @@ func (r *GatewayReconciler) reconcileDeployment(ctx context.Context, gateway *co
 		return nil, err
 	}
 
-	return r.createOrUpdateDeployment(ctx, deployment)
+	return createOrUpdateDeployment(ctx, r.Client, deployment)
 }
 
 // buildDeployment creates a Deployment resource based on Gateway spec
@@ -1037,14 +1036,6 @@ func (r *GatewayReconciler) setDeploymentReplicas(gateway *corev1alpha1.Gateway,
 	deployment.Spec.Replicas = &replicas
 }
 
-// replicaCount renders a Deployment's replica count for a log line.
-func replicaCount(replicas *int32) string {
-	if replicas == nil {
-		return "nil"
-	}
-	return strconv.Itoa(int(*replicas))
-}
-
 // gatewayParked reports whether every Orchestrator referencing the Gateway with
 // spec.gateway.ref is suspended, which keeps the Gateway's pod from running
 // while the workspace idles. A Gateway no Orchestrator references is never
@@ -1068,96 +1059,6 @@ func (r *GatewayReconciler) gatewayParked(ctx context.Context, gateway *corev1al
 	}
 
 	return referencing > 0, nil
-}
-
-// createOrUpdateDeployment handles deployment creation and updates
-func (r *GatewayReconciler) createOrUpdateDeployment(ctx context.Context, deployment *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	found := &appsv1.Deployment{}
-	err := r.Get(ctx, types.NamespacedName{Name: deployment.Name, Namespace: deployment.Namespace}, found)
-	if err != nil && apierrors.IsNotFound(err) {
-		logger.Info("creating deployment", "Deployment.Name", deployment.Name)
-		if err = r.Create(ctx, deployment); err != nil {
-			return nil, err
-		}
-		return deployment, nil
-	} else if err != nil {
-		return nil, err
-	}
-
-	return r.updateDeploymentIfNeeded(ctx, deployment, found)
-}
-
-// updateDeploymentIfNeeded updates deployment if changes are detected
-func (r *GatewayReconciler) updateDeploymentIfNeeded(ctx context.Context, desired, found *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	for retries := 0; retries < 3; retries++ {
-		latestDeployment := &appsv1.Deployment{}
-		if err := r.Get(ctx, types.NamespacedName{Name: found.Name, Namespace: found.Namespace}, latestDeployment); err != nil {
-			return nil, err
-		}
-
-		needsUpdate := false
-		var changes []string
-
-		if desired.Spec.Replicas != nil {
-			if latestDeployment.Spec.Replicas == nil || *latestDeployment.Spec.Replicas != *desired.Spec.Replicas {
-				changes = append(changes, fmt.Sprintf("replicas: %s -> %d",
-					replicaCount(latestDeployment.Spec.Replicas), *desired.Spec.Replicas))
-				latestDeployment.Spec.Replicas = desired.Spec.Replicas
-				needsUpdate = true
-			}
-		} else if latestDeployment.Spec.Replicas != nil {
-			logger.V(1).Info("HPA is enabled, not modifying replicas field",
-				"current", *latestDeployment.Spec.Replicas)
-		}
-
-		desiredTemplate := desired.Spec.Template.DeepCopy()
-		if desiredTemplate.Annotations == nil {
-			desiredTemplate.Annotations = map[string]string{}
-		}
-
-		existingAnnotations := latestDeployment.Spec.Template.Annotations
-		for k, v := range existingAnnotations {
-			if k == "kubectl.kubernetes.io/restartedAt" ||
-				k == "deployment.kubernetes.io/revision" {
-				desiredTemplate.Annotations[k] = v
-			}
-		}
-
-		if !reflect.DeepEqual(latestDeployment.Spec.Template, *desiredTemplate) {
-			latestDeployment.Spec.Template = *desiredTemplate
-			needsUpdate = true
-			changes = append(changes, "pod template")
-		}
-
-		if !reflect.DeepEqual(latestDeployment.Spec.Selector, desired.Spec.Selector) {
-			latestDeployment.Spec.Selector = desired.Spec.Selector
-			needsUpdate = true
-			changes = append(changes, "selector")
-		}
-
-		if !needsUpdate {
-			logger.Info("No deployment changes needed")
-			return latestDeployment, nil
-		}
-
-		logger.Info("Updating Deployment", "Deployment.Name", desired.Name, "changes", strings.Join(changes, ", "))
-		if err := r.Update(ctx, latestDeployment); err != nil {
-			if apierrors.IsConflict(err) && retries < 2 {
-				logger.Info("Deployment update conflict, retrying", "retry", retries+1, "error", err)
-				time.Sleep(time.Millisecond * 100)
-				continue
-			}
-			return nil, err
-		}
-		logger.Info("Deployment updated successfully")
-		return latestDeployment, nil
-	}
-
-	return nil, fmt.Errorf("failed to update deployment after 3 retries due to conflicts")
 }
 
 // desiredService builds the Service the operator wants for this Gateway:

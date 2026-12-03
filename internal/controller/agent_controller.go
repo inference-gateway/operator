@@ -24,7 +24,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -34,8 +33,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
-	types "k8s.io/apimachinery/pkg/types"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
+	ptr "k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client "sigs.k8s.io/controller-runtime/pkg/client"
 	controllerutil "sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -324,7 +323,7 @@ func (r *AgentReconciler) reconcileDeployment(ctx context.Context, agent *corev1
 		return err
 	}
 
-	_, err := r.createOrUpdateDeployment(ctx, deployment)
+	_, err := createOrUpdateDeployment(ctx, r.Client, deployment)
 	return err
 }
 
@@ -348,7 +347,7 @@ func (r *AgentReconciler) buildAgentDeployment(agent *corev1alpha1.Agent) *appsv
 			Labels:    labels,
 		},
 		Spec: appsv1.DeploymentSpec{
-			Replicas: int32Ptr(1),
+			Replicas: ptr.To(int32(1)),
 			Selector: &metav1.LabelSelector{MatchLabels: labels},
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
@@ -613,99 +612,6 @@ func telemetryExporterValue(configured bool, key string) string {
 	}
 	return "none"
 }
-
-// createOrUpdateDeployment handles deployment creation and updates
-func (r *AgentReconciler) createOrUpdateDeployment(ctx context.Context, deployment *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	found := &appsv1.Deployment{}
-	err := r.Get(ctx, types.NamespacedName{Name: deployment.Name, Namespace: deployment.Namespace}, found)
-	if err != nil && apierrors.IsNotFound(err) {
-		logger.Info("creating deployment", "Deployment.Name", deployment.Name)
-		if err = r.Create(ctx, deployment); err != nil {
-			return nil, err
-		}
-		return deployment, nil
-	} else if err != nil {
-		return nil, err
-	}
-
-	return r.updateDeploymentIfNeeded(ctx, deployment, found)
-}
-
-// updateDeploymentIfNeeded updates deployment if changes are detected
-func (r *AgentReconciler) updateDeploymentIfNeeded(ctx context.Context, desired, found *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	for retries := 0; retries < 3; retries++ {
-		latestDeployment := &appsv1.Deployment{}
-		if err := r.Get(ctx, types.NamespacedName{Name: found.Name, Namespace: found.Namespace}, latestDeployment); err != nil {
-			return nil, err
-		}
-
-		needsUpdate := false
-		var changes []string
-
-		desiredReplicas := int32(1)
-		if latestDeployment.Spec.Replicas == nil || *latestDeployment.Spec.Replicas != desiredReplicas {
-			latestDeployment.Spec.Replicas = &desiredReplicas
-			needsUpdate = true
-			changes = append(changes, fmt.Sprintf("replicas: %v -> %v",
-				func() interface{} {
-					if latestDeployment.Spec.Replicas == nil {
-						return "nil"
-					}
-					return *latestDeployment.Spec.Replicas
-				}(), desiredReplicas))
-		}
-
-		desiredTemplate := desired.Spec.Template.DeepCopy()
-		if desiredTemplate.Annotations == nil {
-			desiredTemplate.Annotations = map[string]string{}
-		}
-
-		existingAnnotations := latestDeployment.Spec.Template.Annotations
-		for k, v := range existingAnnotations {
-			if k == "kubectl.kubernetes.io/restartedAt" ||
-				k == "deployment.kubernetes.io/revision" {
-				desiredTemplate.Annotations[k] = v
-			}
-		}
-
-		if !reflect.DeepEqual(latestDeployment.Spec.Template, *desiredTemplate) {
-			latestDeployment.Spec.Template = *desiredTemplate
-			needsUpdate = true
-			changes = append(changes, "pod template")
-		}
-
-		if !reflect.DeepEqual(latestDeployment.Spec.Selector, desired.Spec.Selector) {
-			latestDeployment.Spec.Selector = desired.Spec.Selector
-			needsUpdate = true
-			changes = append(changes, "selector")
-		}
-
-		if !needsUpdate {
-			logger.Info("No deployment changes needed")
-			return latestDeployment, nil
-		}
-
-		logger.Info("Updating Agent Deployment", "Deployment.Name", desired.Name, "changes", fmt.Sprintf("[%s]", fmt.Sprintf("%v", changes)))
-		if err := r.Update(ctx, latestDeployment); err != nil {
-			if apierrors.IsConflict(err) && retries < 2 {
-				logger.Info("Deployment update conflict, retrying", "retry", retries+1, "error", err)
-				time.Sleep(time.Millisecond * 100)
-				continue
-			}
-			return nil, err
-		}
-		logger.Info("Deployment updated successfully - pods will restart automatically")
-		return latestDeployment, nil
-	}
-
-	return nil, fmt.Errorf("failed to update deployment after 3 retries due to conflicts")
-}
-
-func int32Ptr(i int32) *int32 { return &i }
 
 // intstrFromInt returns an IntOrString for a port.
 func intstrFromInt(i int) intstr.IntOrString {
