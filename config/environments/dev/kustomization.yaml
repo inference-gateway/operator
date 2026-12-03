@@ -8,6 +8,7 @@ resources:
   - ../../rbac
   - ../../operator
   - ../../metrics
+  - ../../network-policy
 
 patches:
   - path: patch.yaml

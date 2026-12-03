@@ -30,6 +30,7 @@ spec:
       annotations:
         kubectl.kubernetes.io/default-container: operator
         prometheus.io/scrape: "true"
+        prometheus.io/scheme: "https"
         prometheus.io/port: "9090"
         prometheus.io/path: "/metrics"
       labels:
@@ -62,6 +63,7 @@ spec:
             - --leader-elect
             - --health-probe-bind-address=:8081
             - --metrics-bind-address=:9090
+            - --metrics-secure=true
             - --zap-log-level=info
             - --zap-encoder=json
           env:
@@ -69,7 +71,7 @@ spec:
               value: "inference-gateway.com/managed=true"
           ports:
             - containerPort: 9090
-              name: metrics
+              name: https
               protocol: TCP
             - containerPort: 8081
               name: health

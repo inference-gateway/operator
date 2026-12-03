@@ -1505,6 +1505,21 @@ the gateway reads the claim from the verified token - without it the label stays
 - **Tracing**: Jaeger, Zipkin, Lightstep, Honeycomb, Datadog (via OTLP)
 - **Logs**: Structured JSON with trace correlation for any log aggregation system
 
+### 🔐 Operator Metrics
+
+The operator serves its own controller-runtime metrics over HTTPS on port `9090` through the `operator-inference-gateway-metrics-service` Service. Every request needs a bearer token that passes TokenReview and a SubjectAccessReview for `get` on `/metrics`. A `NetworkPolicy` only admits traffic to that port from namespaces labelled `metrics: enabled`. Pass `--metrics-secure=false` to the operator to fall back to plain unauthenticated HTTP.
+
+Grant your scraper access and label its namespace:
+
+```sh
+kubectl create clusterrolebinding prometheus-operator-metrics \
+  --clusterrole=operator-metrics-reader \
+  --serviceaccount=monitoring:prometheus
+kubectl label namespace monitoring metrics=enabled
+```
+
+`config/prometheus` ships a `ServiceMonitor` that scrapes with `scheme: https` and the Prometheus ServiceAccount token. The operator serves a self-signed certificate unless you mount one and pass `--metrics-cert-path`. Enable the `monitor_tls_patch.yaml` patch there to verify a cert-manager issued certificate.
+
 ### 📈 Monitoring Gateway Health
 
 ```sh
