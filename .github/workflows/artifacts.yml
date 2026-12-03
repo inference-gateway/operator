@@ -7,22 +7,22 @@ on:
       - published
   workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
-  security-events: write
-  id-token: write
+permissions: {}
 
 jobs:
   upload_artifacts:
     name: Upload Artifacts
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
@@ -31,9 +31,9 @@ jobs:
           cache: true
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@v4.4.1
         with:
-          version: latest
+          version: v0.39.1
 
       - name: Install GoReleaser
         uses: goreleaser/goreleaser-action@v7.3.0
@@ -65,6 +65,9 @@ jobs:
     needs:
       - upload_artifacts
     runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+      security-events: write
     env:
       TAG: ${{ github.event.release.tag_name }}
     steps:
@@ -72,6 +75,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4.8.0
@@ -94,7 +98,7 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Upload SARIF file
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: trivy-results.sarif
           category: trivy
@@ -104,6 +108,9 @@ jobs:
     runs-on: ubuntu-24.04
     needs:
       - scan_containers
+    permissions:
+      packages: write
+      id-token: write
     env:
       TAG: ${{ github.event.release.tag_name }}
     steps:
