@@ -72,6 +72,8 @@ semantic-release + conventional commits. Subjects like `feat(gateway): add route
 
 The operator image tag lives in `config/environments/prod/kustomization.yaml` (`images[].newTag`), which `task manifests` renders into `manifests/install.yaml`. At release time the local semantic-release plugin `.github/semantic-release/pin-operator-image.cjs` rewrites both to the released version and `@semantic-release/git` commits them, so the release tag (and an ArgoCD `path: manifests` install pinned to it) runs that release's image while `task manifests` still reproduces the committed manifest exactly. Self-check: `node .github/semantic-release/pin-operator-image.cjs`. The pinned semantic-release dependencies live next to it in `.github/semantic-release/package.json`. The release workflow installs them with `npm install --prefix .github/semantic-release`.
 
+The default gateway image (`ghcr.io/inference-gateway/inference-gateway:x.y.z`) is pinned in the `+kubebuilder:default` marker in `api/v1alpha1/gateway_types.go`, `defaultGatewayImage` in `internal/controller/gateway_controller.go` and `test/e2e/e2e_test.go`, plus the CRDs generated from the marker. Do not bump it by hand. At release time `.github/semantic-release/pin-gateway-image.cjs` rewrites every copy to the latest stable inference-gateway release and `@semantic-release/git` commits them. Self-check: `node .github/semantic-release/pin-gateway-image.cjs`.
+
 ## Security
 
 Never commit secrets in samples or manifests - use Kubernetes Secrets. Keep local cluster config out of the repo. Verify generated CRDs/install manifests before release-facing changes.
