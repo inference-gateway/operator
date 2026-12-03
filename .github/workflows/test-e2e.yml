@@ -24,21 +24,35 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Clone the code
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Go
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Install go-task
         run: |
-          curl -s https://taskfile.dev/install.sh | sh -s -- -b /usr/local/bin v3.48.0
+          set -euo pipefail
+          TASK_VERSION=v3.48.0
+          cd /tmp
+          curl -fsSL -O https://github.com/go-task/task/releases/download/${TASK_VERSION}/task_linux_amd64.tar.gz
+          curl -fsSL -O https://github.com/go-task/task/releases/download/${TASK_VERSION}/task_checksums.txt
+          grep task_linux_amd64.tar.gz task_checksums.txt | sha256sum -c -
+          tar -xzf task_linux_amd64.tar.gz task
+          sudo install -m 0755 task /usr/local/bin/task
 
       - name: Install k3d
         run: |
-          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+          set -euo pipefail
+          K3D_VERSION=v5.9.0
+          mkdir -p /tmp/k3dist/_dist
+          cd /tmp/k3dist
+          curl -fsSL -o _dist/k3d-linux-amd64 https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64
+          curl -fsSL -o checksums.txt https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/checksums.txt
+          grep k3d-linux-amd64 checksums.txt | sha256sum -c -
+          sudo install -m 0755 _dist/k3d-linux-amd64 /usr/local/bin/k3d
 
       - name: Install ctlptl
         run: |

@@ -10,16 +10,16 @@ on:
   workflow_dispatch:
     inputs:
       prompt:
-        description: 'Free-text task for infer (deepseek) to work on in this repo'
+        description: "Free-text task for infer (deepseek) to work on in this repo"
         required: true
         type: string
       browser:
-        description: 'Run the browser-agent A2A container for this run'
+        description: "Run the browser-agent A2A container for this run"
         required: false
         type: boolean
         default: false
       browser_engine:
-        description: 'Browser engine: chromium | firefox | webkit or lightpanda (fastest, no graphical rendering, partial Web API coverage)'
+        description: "Browser engine: chromium | firefox | webkit or lightpanda (fastest, no graphical rendering, partial Web API coverage)"
         required: false
         type: choice
         options:
@@ -29,15 +29,15 @@ on:
           - lightpanda
         default: chromium
       review_inline:
-        description: 'Post review-mode findings as inline PR review comments instead of one conversation comment'
+        description: "Post review-mode findings as inline PR review comments instead of one conversation comment"
         required: false
         type: boolean
         default: false
       model:
-        description: 'Model as provider/model (empty = this repo default from repos.yaml)'
+        description: "Model as provider/model (empty = this repo default from repos.yaml)"
         required: false
         type: string
-        default: ''
+        default: ""
   issues:
     types:
       - opened
@@ -72,7 +72,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: inference-gateway/.github/.github/workflows/infer.yml@main
+    uses: inference-gateway/.github/.github/workflows/infer.yml@1eeb9676429971ac70dcdd4fece56c3a485dcd0e # main
     with:
       language: "go"
       prettier: true
