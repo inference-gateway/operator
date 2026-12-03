@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -138,6 +139,33 @@ func TestRunPodGetBuildsURLFromPorts(t *testing.T) {
 	if alloc.URL != "https://xyz-9000.proxy.runpod.net" {
 		t.Errorf("url = %q, want https://xyz-9000.proxy.runpod.net", alloc.URL)
 	}
+}
+
+func TestRunPodRejectsOversizedResponse(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.CopyN(w, neverEndingJSONString(), 2*maxRunPodResponseBytes)
+	}))
+	defer srv.Close()
+
+	p := NewRunPodProvider("k", srv.URL)
+	_, err := p.Get(context.Background(), "big")
+	if err == nil || !strings.Contains(err.Error(), "response exceeds") {
+		t.Fatalf("Get = %v, want response size error", err)
+	}
+}
+
+// neverEndingJSONString streams the start of a JSON string that never closes.
+func neverEndingJSONString() io.Reader {
+	return io.MultiReader(strings.NewReader(`"`), repeatByte('a'))
+}
+
+type repeatByte byte
+
+func (b repeatByte) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = byte(b)
+	}
+	return len(p), nil
 }
 
 func TestMapState(t *testing.T) {

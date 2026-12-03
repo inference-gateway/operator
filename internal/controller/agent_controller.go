@@ -218,11 +218,13 @@ var agentCardPaths = []string{
 
 // conflictRequeueDelay is how soon every reconciler retries after an update conflict.
 // The agent card timings are the timeout of a single request, the retry delay after a failed
-// fetch, and the re-validation interval of a fetched card. defaultAgentPort applies when
+// fetch, and the re-validation interval of a fetched card. maxAgentCardBytes caps the card
+// body so a hostile agent cannot exhaust operator memory. defaultAgentPort applies when
 // spec.port is unset, and is the shared default container port of the operator's workloads.
 const (
 	conflictRequeueDelay     = time.Second
 	agentCardFetchTimeout    = 5 * time.Second
+	maxAgentCardBytes        = 1 << 20
 	agentCardRetryInterval   = 5 * time.Second
 	agentCardRefreshInterval = 30 * time.Second
 	defaultAgentPort         = int32(8080)
@@ -305,7 +307,10 @@ func getAgentCard(httpClient *http.Client, url string) (*corev1alpha1.Card, erro
 		return nil, errors.New("unexpected status: " + resp.Status)
 	}
 	var card corev1alpha1.Card
-	if err := json.NewDecoder(resp.Body).Decode(&card); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, maxAgentCardBytes)).Decode(&card); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return nil, fmt.Errorf("agent card exceeds %d bytes", maxAgentCardBytes)
+		}
 		return nil, err
 	}
 	return &card, nil
