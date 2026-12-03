@@ -72,7 +72,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: inference-gateway/.github/.github/workflows/infer.yml@1eeb9676429971ac70dcdd4fece56c3a485dcd0e # main
+    uses: inference-gateway/.github/.github/workflows/infer.yml@main
     with:
       language: "go"
       prettier: true
