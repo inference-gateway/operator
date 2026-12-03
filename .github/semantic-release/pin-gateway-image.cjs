@@ -1,9 +1,3 @@
-// semantic-release plugin: re-pin the default gateway image (any x.y.z tag, so
-// explicit `:latest` sample images are left alone) to the latest stable
-// inference-gateway release in the kubebuilder marker, the controller fallback,
-// the e2e expectation and the CRDs generated from the marker. Rewriting the
-// generated CRDs with the same literal keeps `task manifests` reproducible, and
-// @semantic-release/git commits every file.
 const assert = require("node:assert");
 const fs = require("node:fs");
 
