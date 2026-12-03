@@ -353,10 +353,19 @@ func sandboxShutdownTime(spec *corev1alpha1.OrchestratorSandboxSpec, annotations
 	return shutdown
 }
 
+// daemonPodSecurityContext runs the daemon as the CLI image's own user, whose
+// home holds its config. The root filesystem stays writable because the daemon
+// runs tools that write anywhere in its home and workspace.
+func daemonPodSecurityContext() *corev1.PodSecurityContext {
+	securityContext := restrictedPodSecurityContext(daemonUID)
+	securityContext.FSGroup = ptr.To(daemonUID)
+	return securityContext
+}
+
 // sandboxPodTemplate adapts the daemon's pod to its Sandbox: the Orchestrator's
-// labels, the workspace and state volumes, no Kubernetes API access, a non-root
-// user without capabilities unless it boots with user-data, and a restart policy
-// that lets an idle daemon finish.
+// labels, the workspace and state volumes, no Kubernetes API access, root in a
+// user namespace when it boots with user-data, and a restart policy that lets
+// an idle daemon finish.
 func sandboxPodTemplate(orch *corev1alpha1.Orchestrator, template corev1.PodTemplateSpec) corev1.PodTemplateSpec {
 	template = *template.DeepCopy()
 	labels := maps.Clone(orch.Labels)
@@ -369,22 +378,11 @@ func sandboxPodTemplate(orch *corev1alpha1.Orchestrator, template corev1.PodTemp
 	spec := &template.Spec
 	spec.RestartPolicy = corev1.RestartPolicyOnFailure
 	spec.AutomountServiceAccountToken = ptr.To(false)
-	spec.SecurityContext = &corev1.PodSecurityContext{
-		RunAsNonRoot:   ptr.To(true),
-		RunAsUser:      ptr.To(daemonUID),
-		RunAsGroup:     ptr.To(daemonUID),
-		FSGroup:        ptr.To(daemonUID),
-		SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
-	}
 	if orch.Spec.Sandbox != nil {
 		spec.RuntimeClassName = orch.Spec.Sandbox.RuntimeClassName
 	}
 
 	container := &spec.Containers[0]
-	container.SecurityContext = &corev1.SecurityContext{
-		AllowPrivilegeEscalation: ptr.To(false),
-		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-	}
 	container.VolumeMounts = append(container.VolumeMounts,
 		corev1.VolumeMount{Name: sandboxWorkspaceVolume, MountPath: sandboxWorkspaceMountPath},
 		corev1.VolumeMount{Name: sandboxStateVolume, MountPath: sandboxStateMountPath},

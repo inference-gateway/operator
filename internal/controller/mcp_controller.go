@@ -346,6 +346,7 @@ func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deploymen
 		},
 	}
 
+	hardenPodTemplate(&deployment.Spec.Template)
 	mcp.Spec.Pod.ApplyTo(&deployment.Spec.Template)
 
 	if mcp.Spec.Replicas != nil && (mcp.Spec.HPA == nil || !mcp.Spec.HPA.Enabled) {

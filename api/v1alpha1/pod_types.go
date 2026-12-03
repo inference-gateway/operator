@@ -64,6 +64,12 @@ type PodSpec struct {
 	// name that collides with an operator-owned volume is rejected.
 	// +optional
 	Volumes []corev1.Volume `json:"volumes,omitempty"`
+
+	// SecurityContext replaces the operator's restricted pod security context
+	// (non-root UID 65532, RuntimeDefault seccomp), for example to run an image
+	// under the user it was built for.
+	// +optional
+	SecurityContext *corev1.PodSecurityContext `json:"securityContext,omitempty"`
 }
 
 // ApplyTo merges the user-supplied pod customization into a pod template built
@@ -82,6 +88,9 @@ func (p *PodSpec) ApplyTo(template *corev1.PodTemplateSpec) {
 	template.Spec.Containers = append(template.Spec.Containers, p.Containers...)
 	template.Spec.InitContainers = append(template.Spec.InitContainers, p.InitContainers...)
 	template.Spec.Volumes = append(template.Spec.Volumes, p.Volumes...)
+	if p.SecurityContext != nil {
+		template.Spec.SecurityContext = p.SecurityContext
+	}
 }
 
 // ValidatePodTemplateNames rejects duplicate container, init container and

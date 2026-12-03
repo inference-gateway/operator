@@ -25,6 +25,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	ptr "k8s.io/utils/ptr"
 
 	corev1alpha1 "github.com/inference-gateway/operator/api/v1alpha1"
 	testutil "github.com/inference-gateway/operator/internal/controller/testutil"
@@ -133,7 +134,41 @@ var _ = Describe("spec.pod customization", func() {
 			Expect(template.Spec.Affinity).To(BeNil())
 			Expect(template.Spec.Containers).To(HaveLen(1))
 			Expect(template.Spec.InitContainers).To(BeEmpty())
-			Expect(template.Spec.Volumes).To(BeEmpty())
+			Expect(template.Spec.Volumes).To(ConsistOf(HaveField("Name", scratchVolumeName)))
+		},
+		Entry("Gateway", gatewayTemplate),
+		Entry("Agent", agentTemplate),
+		Entry("MCP", mcpTemplate),
+	)
+
+	DescribeTable("defaults to restricted security contexts",
+		func(build func(*corev1alpha1.PodSpec) corev1.PodTemplateSpec) {
+			template := build(nil)
+
+			Expect(template.Spec.SecurityContext).To(Equal(restrictedPodSecurityContext(nonRootUID)))
+			Expect(*template.Spec.SecurityContext.RunAsNonRoot).To(BeTrue())
+			Expect(template.Spec.SecurityContext.SeccompProfile.Type).To(Equal(corev1.SeccompProfileTypeRuntimeDefault))
+
+			container := template.Spec.Containers[0]
+			Expect(*container.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+			Expect(*container.SecurityContext.ReadOnlyRootFilesystem).To(BeTrue())
+			Expect(container.SecurityContext.Capabilities.Drop).To(ConsistOf(corev1.Capability("ALL")))
+			Expect(container.VolumeMounts).To(ContainElement(
+				corev1.VolumeMount{Name: scratchVolumeName, MountPath: scratchMountPath}))
+			Expect(template.Spec.Volumes).To(ContainElement(HaveField("VolumeSource.EmptyDir", Not(BeNil()))))
+		},
+		Entry("Gateway", gatewayTemplate),
+		Entry("Agent", agentTemplate),
+		Entry("MCP", mcpTemplate),
+	)
+
+	DescribeTable("lets spec.pod.securityContext override the pod security context",
+		func(build func(*corev1alpha1.PodSpec) corev1.PodTemplateSpec) {
+			override := &corev1.PodSecurityContext{RunAsUser: ptr.To(int64(1001)), FSGroup: ptr.To(int64(1001))}
+
+			template := build(&corev1alpha1.PodSpec{SecurityContext: override})
+
+			Expect(template.Spec.SecurityContext).To(Equal(override))
 		},
 		Entry("Gateway", gatewayTemplate),
 		Entry("Agent", agentTemplate),
@@ -195,7 +230,7 @@ var _ = Describe("spec.pod customization", func() {
 			})).To(Succeed())
 		},
 		Entry("Gateway", gatewayReconcile, "inference-gateway", "guardrails-policies"),
-		Entry("Agent", agentReconcile, "agent", ""),
+		Entry("Agent", agentReconcile, "agent", scratchVolumeName),
 		Entry("MCP", mcpReconcile, mcpContainerName, "mcp-tls"+tlsVolumeSuffix),
 	)
 })

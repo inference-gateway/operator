@@ -576,8 +576,10 @@ func buildOrchestratorPodTemplate(orch *corev1alpha1.Orchestrator, agentsYAML, m
 		})
 	}
 
+	container.SecurityContext = restrictedContainerSecurityContext()
 	podSpec := corev1.PodSpec{
-		Containers: []corev1.Container{container},
+		SecurityContext: daemonPodSecurityContext(),
+		Containers:      []corev1.Container{container},
 	}
 
 	podAnnotations := map[string]string{}
