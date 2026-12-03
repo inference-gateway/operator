@@ -13,17 +13,17 @@ vars:
       fi
   CONTAINER_TOOL: '{{default "docker" .CONTAINER_TOOL}}'
   LOCALBIN: "{{.ROOT_DIR}}/bin"
-  KUSTOMIZE_VERSION: v5.8.1
-  CONTROLLER_TOOLS_VERSION: v0.20.1
-  ENVTEST_VERSION: "release-0.23"
-  ENVTEST_K8S_VERSION: "1.35"
+  KUSTOMIZE_VERSION: v5.8.3
+  CONTROLLER_TOOLS_VERSION: v0.23.0
+  ENVTEST_VERSION: "release-0.25"
+  ENVTEST_K8S_VERSION: "1.37"
   GATEWAY_API_VERSION: v1.5.1
   AGENT_SANDBOX_VERSION: v1.0.8
   ENVOY_GATEWAY_VERSION: v1.2.0
-  GOLANGCI_LINT_VERSION: v2.11.4
+  GOLANGCI_LINT_VERSION: v2.15.0
   CERT_MANAGER_VERSION: v1.20.2
   KUBECTL: kubectl
-  KUSTOMIZE: kustomize
+  KUSTOMIZE: "{{.ROOT_DIR}}/bin/kustomize"
   CONTROLLER_GEN: "{{.ROOT_DIR}}/bin/controller-gen"
   ENVTEST: "{{.ROOT_DIR}}/bin/setup-envtest"
   GOLANGCI_LINT: golangci-lint
@@ -55,6 +55,7 @@ tasks:
     desc: Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects and installation manifests
     deps:
       - ensure-controller-gen
+      - ensure-kustomize
     cmds:
       - '{{.CONTROLLER_GEN}} rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases'
       - "prettier --write config/**/*.yaml"
@@ -332,11 +333,15 @@ tasks:
 
   install:
     desc: Install CRDs into the K8s cluster specified in ~/.kube/config
+    deps:
+      - ensure-kustomize
     cmds:
       - "{{.KUSTOMIZE}} build config/crd | {{.KUBECTL}} apply --server-side --force-conflicts -f -"
 
   uninstall:
     desc: Uninstall CRDs from the K8s cluster specified in ~/.kube/config
+    deps:
+      - ensure-kustomize
     cmds:
       - "{{.KUSTOMIZE}} build config/crd | {{.KUBECTL}} delete --ignore-not-found={{.IGNORE_NOT_FOUND}} -f -"
 
@@ -344,12 +349,15 @@ tasks:
     desc: Deploy controller to the K8s cluster specified in ~/.kube/config
     deps:
       - docker-build
+      - ensure-kustomize
     cmds:
       - k3d image import {{.IMG}} -c dev
       - "{{.KUSTOMIZE}} build config/environments/dev | {{.KUBECTL}} apply --server-side --force-conflicts -f -"
 
   undeploy:
     desc: Undeploy controller from the K8s cluster specified in ~/.kube/config
+    deps:
+      - ensure-kustomize
     cmds:
       - "{{.KUSTOMIZE}} build config/environments/dev | {{.KUBECTL}} delete --ignore-not-found={{.IGNORE_NOT_FOUND}} -f -"
 
@@ -369,6 +377,16 @@ tasks:
     status:
       - test -x {{.LOCALBIN}}/controller-gen
       - "{{.LOCALBIN}}/controller-gen --version 2>/dev/null | grep -q {{.CONTROLLER_TOOLS_VERSION}}"
+
+  ensure-kustomize:
+    desc: Install kustomize into ./bin if missing
+    deps:
+      - ensure-bin-dir
+    cmds:
+      - GOBIN={{.LOCALBIN}} go install sigs.k8s.io/kustomize/kustomize/v5@{{.KUSTOMIZE_VERSION}}
+    status:
+      - test -x {{.LOCALBIN}}/kustomize
+      - "{{.LOCALBIN}}/kustomize version 2>/dev/null | grep -q {{.KUSTOMIZE_VERSION}}"
 
   ensure-setup-envtest:
     desc: Install setup-envtest into ./bin if missing
