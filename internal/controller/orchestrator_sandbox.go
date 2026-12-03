@@ -46,7 +46,6 @@ import (
 // The agent-sandbox API the Sandbox runtime drives, and what it reads back.
 const (
 	sandboxPodNameAnnotation  = "agents.x-k8s.io/pod-name"
-	sandboxConditionReady     = "Ready"
 	sandboxConditionScheduled = "PodScheduled"
 	sandboxConditionSuspended = "Suspended"
 	sandboxConditionFinished  = "Finished"
@@ -481,7 +480,7 @@ func anyMap(values map[string]string) map[string]any {
 // or a pod that cannot be scheduled because a claim it mounts is missing.
 func sandboxState(sandbox *unstructured.Unstructured) workloadState {
 	mode, _, _ := unstructured.NestedString(sandbox.Object, "spec", "operatingMode")
-	status, reason, message := sandboxCondition(sandbox, sandboxConditionReady)
+	status, reason, message := sandboxCondition(sandbox, readyConditionType)
 	scheduled, unscheduledReason, unscheduledMessage := sandboxCondition(sandbox, sandboxConditionScheduled)
 	switch {
 	case status == string(metav1.ConditionTrue):
@@ -512,7 +511,7 @@ func sandboxConditionTrue(sandbox *unstructured.Unstructured, conditionType stri
 }
 
 func sandboxReadyReason(sandbox *unstructured.Unstructured) string {
-	_, reason, _ := sandboxCondition(sandbox, sandboxConditionReady)
+	_, reason, _ := sandboxCondition(sandbox, readyConditionType)
 	return reason
 }
 

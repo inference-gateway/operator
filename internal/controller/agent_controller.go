@@ -31,6 +31,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	meta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
@@ -135,7 +136,13 @@ func (r *AgentReconciler) patchStatusReady(ctx context.Context, agent *corev1alp
 	agent.Status.Card = *card
 	agent.Status.Ready = true
 	agent.Status.ObservedGeneration = agent.Generation
-	setReadyCondition(&agent.Status.Conditions, metav1.ConditionTrue, "CardFetched", "agent card retrieved successfully")
+	meta.SetStatusCondition(&agent.Status.Conditions, metav1.Condition{
+		Type:               readyConditionType,
+		Status:             metav1.ConditionTrue,
+		Reason:             "CardFetched",
+		Message:            "agent card retrieved successfully",
+		ObservedGeneration: agent.Generation,
+	})
 	return r.Status().Update(ctx, agent)
 }
 
@@ -144,7 +151,13 @@ func (r *AgentReconciler) patchStatusReady(ctx context.Context, agent *corev1alp
 func (r *AgentReconciler) patchStatusNotReady(ctx context.Context, agent *corev1alpha1.Agent, fetchErr error) error {
 	agent.Status.Ready = false
 	agent.Status.ObservedGeneration = agent.Generation
-	setReadyCondition(&agent.Status.Conditions, metav1.ConditionFalse, "CardFetchFailed", fetchErr.Error())
+	meta.SetStatusCondition(&agent.Status.Conditions, metav1.Condition{
+		Type:               readyConditionType,
+		Status:             metav1.ConditionFalse,
+		Reason:             "CardFetchFailed",
+		Message:            fetchErr.Error(),
+		ObservedGeneration: agent.Generation,
+	})
 	return r.Status().Update(ctx, agent)
 }
 
@@ -155,32 +168,14 @@ func (r *AgentReconciler) patchStatusNotReady(ctx context.Context, agent *corev1
 func (r *AgentReconciler) patchStatusInvalidSpec(ctx context.Context, agent *corev1alpha1.Agent, msg string) error {
 	agent.Status.Ready = false
 	agent.Status.ObservedGeneration = agent.Generation
-	setReadyCondition(&agent.Status.Conditions, metav1.ConditionFalse, "InvalidSpec", msg)
-	return r.Status().Update(ctx, agent)
-}
-
-// setReadyCondition upserts a "Ready" condition on the slice.
-func setReadyCondition(conditions *[]metav1.Condition, status metav1.ConditionStatus, reason, message string) {
-	now := metav1.Now()
-	for i := range *conditions {
-		if (*conditions)[i].Type != "Ready" {
-			continue
-		}
-		if (*conditions)[i].Status != status {
-			(*conditions)[i].LastTransitionTime = now
-		}
-		(*conditions)[i].Status = status
-		(*conditions)[i].Reason = reason
-		(*conditions)[i].Message = message
-		return
-	}
-	*conditions = append(*conditions, metav1.Condition{
-		Type:               "Ready",
-		Status:             status,
-		Reason:             reason,
-		Message:            message,
-		LastTransitionTime: now,
+	meta.SetStatusCondition(&agent.Status.Conditions, metav1.Condition{
+		Type:               readyConditionType,
+		Status:             metav1.ConditionFalse,
+		Reason:             "InvalidSpec",
+		Message:            msg,
+		ObservedGeneration: agent.Generation,
 	})
+	return r.Status().Update(ctx, agent)
 }
 
 // buildAgentService returns a Service for the given Agent resource.
@@ -220,7 +215,9 @@ var agentCardPaths = []string{
 // The agent card timings are the timeout of a single request, the retry delay after a failed
 // fetch, and the re-validation interval of a fetched card. defaultAgentPort applies when
 // spec.port is unset, and is the shared default container port of the operator's workloads.
+// readyConditionType is the Ready condition type shared by every reconciler and the Sandbox API.
 const (
+	readyConditionType       = "Ready"
 	conflictRequeueDelay     = time.Second
 	agentCardFetchTimeout    = 5 * time.Second
 	agentCardRetryInterval   = 5 * time.Second

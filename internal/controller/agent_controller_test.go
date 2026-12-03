@@ -27,6 +27,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	meta "k8s.io/apimachinery/pkg/api/meta"
 	resource "k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
@@ -34,6 +35,7 @@ import (
 	client "sigs.k8s.io/controller-runtime/pkg/client"
 
 	corev1alpha1 "github.com/inference-gateway/operator/api/v1alpha1"
+	testutil "github.com/inference-gateway/operator/internal/controller/testutil"
 )
 
 // findEnvVar is a helper that returns the EnvVar with the given name, or nil.
@@ -737,51 +739,18 @@ var _ = Describe("Agent Controller", func() {
 		})
 	})
 
-	Context("setReadyCondition", func() {
-		It("appends a Ready condition when none exists", func() {
-			var conditions []metav1.Condition
-			setReadyCondition(&conditions, metav1.ConditionTrue, "Ok", "all good")
+	Context("Ready condition", func() {
+		It("records the observed generation", func() {
+			agent := &corev1alpha1.Agent{ObjectMeta: metav1.ObjectMeta{Name: "gen", Namespace: "default", Generation: 3}}
+			r := &AgentReconciler{Client: testutil.NewFakeClient(agent)}
 
-			Expect(conditions).To(HaveLen(1))
-			Expect(conditions[0].Type).To(Equal("Ready"))
-			Expect(conditions[0].Status).To(Equal(metav1.ConditionTrue))
-			Expect(conditions[0].Reason).To(Equal("Ok"))
-			Expect(conditions[0].Message).To(Equal("all good"))
-			Expect(conditions[0].LastTransitionTime.IsZero()).To(BeFalse())
-		})
+			Expect(r.patchStatusInvalidSpec(context.Background(), agent, "spec.image is required")).To(Succeed())
 
-		It("updates the existing Ready condition without appending duplicates", func() {
-			old := metav1.NewTime(time.Now().Add(-time.Hour))
-			conditions := []metav1.Condition{{
-				Type:               "Ready",
-				Status:             metav1.ConditionTrue,
-				Reason:             "Ok",
-				Message:            "all good",
-				LastTransitionTime: old,
-			}}
-
-			setReadyCondition(&conditions, metav1.ConditionFalse, "Boom", "broken")
-			Expect(conditions).To(HaveLen(1))
-			Expect(conditions[0].Status).To(Equal(metav1.ConditionFalse))
-			Expect(conditions[0].Reason).To(Equal("Boom"))
-			Expect(conditions[0].Message).To(Equal("broken"))
-			Expect(conditions[0].LastTransitionTime.After(old.Time)).To(BeTrue(), "transition time should advance on status change")
-		})
-
-		It("does not bump LastTransitionTime when status is unchanged", func() {
-			old := metav1.NewTime(time.Now().Add(-time.Hour))
-			conditions := []metav1.Condition{{
-				Type:               "Ready",
-				Status:             metav1.ConditionTrue,
-				Reason:             "Ok",
-				Message:            "all good",
-				LastTransitionTime: old,
-			}}
-
-			setReadyCondition(&conditions, metav1.ConditionTrue, "Ok2", "still good")
-			Expect(conditions[0].LastTransitionTime.Time.Equal(old.Time)).To(BeTrue())
-			Expect(conditions[0].Reason).To(Equal("Ok2"))
-			Expect(conditions[0].Message).To(Equal("still good"))
+			cond := meta.FindStatusCondition(agent.Status.Conditions, readyConditionType)
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
+			Expect(cond.Reason).To(Equal("InvalidSpec"))
+			Expect(cond.ObservedGeneration).To(Equal(int64(3)))
 		})
 	})
 

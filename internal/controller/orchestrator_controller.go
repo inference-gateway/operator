@@ -33,6 +33,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	meta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	labels "k8s.io/apimachinery/pkg/labels"
 	runtime "k8s.io/apimachinery/pkg/runtime"
@@ -855,7 +856,7 @@ func (r *OrchestratorReconciler) patchStatusNotReady(ctx context.Context, orch *
 	orch.Status.Ready = false
 	orch.Status.PodName = ""
 	orch.Status.ObservedGeneration = orch.Generation
-	setCondition(&orch.Status.Conditions, metav1.Condition{
+	meta.SetStatusCondition(&orch.Status.Conditions, metav1.Condition{
 		Type:               corev1alpha1.OrchestratorConditionReady,
 		Status:             metav1.ConditionFalse,
 		Reason:             reason,
@@ -1030,7 +1031,7 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 	if workload.ready {
 		readyStatus = metav1.ConditionTrue
 	}
-	setCondition(&orch.Status.Conditions, metav1.Condition{
+	meta.SetStatusCondition(&orch.Status.Conditions, metav1.Condition{
 		Type:               corev1alpha1.OrchestratorConditionReady,
 		Status:             readyStatus,
 		Reason:             workload.reason,
@@ -1048,7 +1049,7 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 			ObservedGeneration: orch.Generation,
 			LastTransitionTime: metav1.Now(),
 		}
-		setCondition(&orch.Status.Conditions, discoveredCondition)
+		meta.SetStatusCondition(&orch.Status.Conditions, discoveredCondition)
 	}
 
 	if orch.Spec.MCP.Enabled && orch.Spec.MCP.ServiceDiscovery.Enabled {
@@ -1060,12 +1061,12 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 			ObservedGeneration: orch.Generation,
 			LastTransitionTime: metav1.Now(),
 		}
-		setCondition(&orch.Status.Conditions, discoveredMCPCondition)
+		meta.SetStatusCondition(&orch.Status.Conditions, discoveredMCPCondition)
 	}
 
 	if orch.Spec.Telemetry != nil && orch.Spec.Telemetry.Receiver != nil && orch.Spec.Telemetry.Receiver.Enabled &&
 		telegramEnabled(orch.Spec.Channels) {
-		setCondition(&orch.Status.Conditions, metav1.Condition{
+		meta.SetStatusCondition(&orch.Status.Conditions, metav1.Condition{
 			Type:               "ReceiverPortContention",
 			Status:             metav1.ConditionTrue,
 			Reason:             "ChannelsAndReceiverEnabled",
@@ -1074,7 +1075,7 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 			LastTransitionTime: metav1.Now(),
 		})
 	} else {
-		setCondition(&orch.Status.Conditions, metav1.Condition{
+		meta.SetStatusCondition(&orch.Status.Conditions, metav1.Condition{
 			Type:               "ReceiverPortContention",
 			Status:             metav1.ConditionFalse,
 			Reason:             "NoContention",
@@ -1090,21 +1091,6 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 // telegramEnabled reports whether the daemon polls Telegram.
 func telegramEnabled(channels *corev1alpha1.ChannelsSpec) bool {
 	return channels != nil && channels.Telegram != nil && channels.Telegram.Enabled
-}
-
-// setCondition upserts a condition by Type, preserving LastTransitionTime when Status is unchanged.
-func setCondition(conditions *[]metav1.Condition, newCond metav1.Condition) {
-	for i, c := range *conditions {
-		if c.Type != newCond.Type {
-			continue
-		}
-		if c.Status == newCond.Status {
-			newCond.LastTransitionTime = c.LastTransitionTime
-		}
-		(*conditions)[i] = newCond
-		return
-	}
-	*conditions = append(*conditions, newCond)
 }
 
 // discoverySelects reports whether a service discovery selector matches the labels.
