@@ -8,6 +8,7 @@ resources:
   - ../../rbac
   - ../../operator
   - ../../metrics
+  - ../../network-policy
 
 images:
   - name: ghcr.io/inference-gateway/operator

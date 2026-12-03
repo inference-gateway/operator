@@ -1,10 +1,10 @@
 ---
 resources:
   - monitor.yaml
-# [PROMETHEUS-WITH-CERTS] The following patch configures the ServiceMonitor in ../prometheus
-# to securely reference certificates created and managed by cert-manager.
-# Additionally, ensure that you uncomment the [METRICS WITH CERTMANAGER] patch under config/default/kustomization.yaml
-# to mount the "metrics-server-cert" secret in the Manager Deployment.
+# [PROMETHEUS-WITH-CERTS] The following patch makes the ServiceMonitor verify the metrics
+# serving certificate from the "metrics-server-cert" secret created by cert-manager instead of
+# skipping verification. Mount the same secret in the operator Deployment and pass
+# --metrics-cert-path so the operator serves that certificate.
 #patches:
 #  - path: monitor_tls_patch.yaml
 #    target:

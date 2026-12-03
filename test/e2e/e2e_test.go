@@ -173,6 +173,60 @@ var _ = Describe("Operator", Ordered, func() {
 			Eventually(verifyControllerUp).Should(Succeed())
 		})
 
+		It("should serve metrics only to authorized ServiceAccount tokens", func() {
+			const (
+				serviceAccount   = "operator-inference-gateway"
+				metricsBinding   = "operator-metrics-e2e"
+				curlPod          = "curl-metrics"
+				metricsURL       = "https://operator-inference-gateway-metrics-service." + namespace + ".svc:9090/metrics"
+				curlFlags        = "-sk --retry 10 --retry-connrefused --retry-delay 2"
+				unauthorizedCode = "unauthenticated=401"
+			)
+
+			DeferCleanup(func() {
+				_, _ = utils.Run(exec.Command("kubectl", "delete", "pod", curlPod, "-n", namespace, "--ignore-not-found=true"))
+				_, _ = utils.Run(exec.Command("kubectl", "delete", "clusterrolebinding", metricsBinding, "--ignore-not-found=true"))
+				_, _ = utils.Run(exec.Command("kubectl", "label", "ns", namespace, "metrics-"))
+			})
+
+			By("labeling the operator namespace so the NetworkPolicy admits the scraper")
+			_, err := utils.Run(exec.Command("kubectl", "label", "--overwrite", "ns", namespace, "metrics=enabled"))
+			Expect(err).NotTo(HaveOccurred())
+
+			By("granting the metrics-reader ClusterRole to the ServiceAccount")
+			_, err = utils.Run(exec.Command("kubectl", "create", "clusterrolebinding", metricsBinding,
+				"--clusterrole=operator-metrics-reader", "--serviceaccount="+namespace+":"+serviceAccount))
+			Expect(err).NotTo(HaveOccurred())
+
+			By("requesting a ServiceAccount token")
+			token, err := utils.Run(exec.Command("kubectl", "create", "token", serviceAccount, "-n", namespace))
+			Expect(err).NotTo(HaveOccurred())
+			token = strings.TrimSpace(token)
+
+			By("scraping the metrics endpoint without and with the token")
+			script := fmt.Sprintf(`echo "unauthenticated=$(curl %[1]s -o /dev/null -w '%%{http_code}' %[2]s)"; `+
+				`curl %[1]s -H "Authorization: Bearer %[3]s" %[2]s`, curlFlags, metricsURL, token)
+			overrides := fmt.Sprintf(`{"spec":{"containers":[{"name":%[1]q,"image":"curlimages/curl:latest",`+
+				`"command":["/bin/sh","-c"],"args":[%[2]q],"securityContext":{"allowPrivilegeEscalation":false,`+
+				`"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":1000,`+
+				`"seccompProfile":{"type":"RuntimeDefault"}}}]}}`, curlPod, script)
+			_, err = utils.Run(exec.Command("kubectl", "run", curlPod, "-n", namespace, "--restart=Never",
+				"--image=curlimages/curl:latest", "--overrides", overrides))
+			Expect(err).NotTo(HaveOccurred())
+
+			Eventually(func(g Gomega) {
+				phase, err := utils.Run(exec.Command("kubectl", "get", "pod", curlPod, "-n", namespace,
+					"-o", "jsonpath={.status.phase}"))
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(phase).To(Equal("Succeeded"))
+			}, 2*time.Minute).Should(Succeed())
+
+			logs, err := utils.Run(exec.Command("kubectl", "logs", curlPod, "-n", namespace))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(logs).To(ContainSubstring(unauthorizedCode), "unauthenticated scrape must be rejected")
+			Expect(logs).To(ContainSubstring("controller_runtime_reconcile_total"), "authorized scrape must return metrics")
+		})
+
 		// +kubebuilder:scaffold:e2e-webhooks-checks
 
 		Context("Gateway Controller", func() {

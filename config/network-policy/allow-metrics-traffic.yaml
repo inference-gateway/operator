@@ -20,5 +20,5 @@ spec:
             matchLabels:
               metrics: enabled
       ports:
-        - port: 8443
+        - port: 9090
           protocol: TCP

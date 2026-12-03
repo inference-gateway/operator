@@ -25085,7 +25085,7 @@ metadata:
   namespace: inference-gateway-system
 spec:
   ports:
-  - name: http
+  - name: https
     port: 9090
     protocol: TCP
     targetPort: 9090
@@ -25116,6 +25116,7 @@ spec:
         kubectl.kubernetes.io/default-container: operator
         prometheus.io/path: /metrics
         prometheus.io/port: "9090"
+        prometheus.io/scheme: https
         prometheus.io/scrape: "true"
       labels:
         app.kubernetes.io/name: operator
@@ -25140,6 +25141,7 @@ spec:
         - --leader-elect
         - --health-probe-bind-address=:8081
         - --metrics-bind-address=:9090
+        - --metrics-secure=true
         - --zap-log-level=info
         - --zap-encoder=json
         env:
@@ -25156,7 +25158,7 @@ spec:
         name: operator
         ports:
         - containerPort: 9090
-          name: metrics
+          name: https
           protocol: TCP
         - containerPort: 8081
           name: health
@@ -25188,3 +25190,27 @@ spec:
       serviceAccountName: operator-inference-gateway
       terminationGracePeriodSeconds: 10
       volumes: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: operator
+  name: operator-allow-metrics-traffic
+  namespace: inference-gateway-system
+spec:
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          metrics: enabled
+    ports:
+    - port: 9090
+      protocol: TCP
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: operator
+      control-plane: inference-gateway-operator
+  policyTypes:
+  - Ingress
