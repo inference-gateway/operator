@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.39.0](https://github.com/inference-gateway/operator/compare/v0.38.0...v0.39.0) (2026-12-05)
+
+### ✨ Features
+
+* **gateway:** add spec.transcriptions to turn the transcriptions api on ([#401](https://github.com/inference-gateway/operator/issues/401)) ([8acbb00](https://github.com/inference-gateway/operator/commit/8acbb004887fd9daf78e07ec4c415ce7d8e49364))
+* **gateway:** run gateway pods as nonroot with a writable home ([#396](https://github.com/inference-gateway/operator/issues/396)) ([59f1ad2](https://github.com/inference-gateway/operator/commit/59f1ad2e30b7a7402ff24b27a816483514017a94))
+* **security:** restricted security contexts for operator and workloads ([#388](https://github.com/inference-gateway/operator/issues/388)) ([e5d3f25](https://github.com/inference-gateway/operator/commit/e5d3f259ede8a22085a7e9fd683cc68f6572f6f8))
+* **security:** serve operator metrics over authenticated https ([#395](https://github.com/inference-gateway/operator/issues/395)) ([692b2e3](https://github.com/inference-gateway/operator/commit/692b2e31cec4dd8c4b70ac5b88fc9258318c0248))
+
+### ♻️ Improvements
+
+* **build:** bump controller-gen to v0.23.0 and dedupe tool pins ([#397](https://github.com/inference-gateway/operator/issues/397)) ([00e6596](https://github.com/inference-gateway/operator/commit/00e6596c3f69f648966fee5123080f73fb073659))
+* **controller:** share one createOrUpdateDeployment helper ([#387](https://github.com/inference-gateway/operator/issues/387)) ([bfda8c3](https://github.com/inference-gateway/operator/commit/bfda8c346f90effb70c824edde89969408f58bbf))
+* **controller:** share service discovery list and watch helpers ([#394](https://github.com/inference-gateway/operator/issues/394)) ([4016c8b](https://github.com/inference-gateway/operator/commit/4016c8b713347cec0d492745f2cdbb5f98466fc5))
+* **controller:** use meta.SetStatusCondition for conditions ([#392](https://github.com/inference-gateway/operator/issues/392)) ([a4d341e](https://github.com/inference-gateway/operator/commit/a4d341e050f181c69cfb9a745ade42739d8db7d6))
+* **test:** bump gateway-api, agent-sandbox and envoy gateway pins ([#398](https://github.com/inference-gateway/operator/issues/398)) ([166ca62](https://github.com/inference-gateway/operator/commit/166ca623105306885ec8dfb69609d028e4029e08)), closes [#383](https://github.com/inference-gateway/operator/issues/383)
+
+### 🐛 Bug Fixes
+
+* **security:** cap outbound HTTP response body sizes ([#393](https://github.com/inference-gateway/operator/issues/393)) ([a28401c](https://github.com/inference-gateway/operator/commit/a28401c987564ce9bcc6567975f19f58d4f29d64))
+
+### 👷 CI
+
+* **deps:** bump sigstore/cosign-installer ([#385](https://github.com/inference-gateway/operator/issues/385)) ([d59111b](https://github.com/inference-gateway/operator/commit/d59111b45ac5e139c687ade890d7fe5b8713f323))
+* **deps:** bump the gomod group with 3 updates ([#384](https://github.com/inference-gateway/operator/issues/384)) ([ffe2374](https://github.com/inference-gateway/operator/commit/ffe237444d778579c42f62a08ca8f90d241dd188))
+* **security:** minimize workflow permissions ([#390](https://github.com/inference-gateway/operator/issues/390)) ([aabf3d5](https://github.com/inference-gateway/operator/commit/aabf3d5bf1ac291291eadea28e48162e9077c16d))
+* set up orchestrators from repos.yaml ([#389](https://github.com/inference-gateway/operator/issues/389)) ([98f9d1c](https://github.com/inference-gateway/operator/commit/98f9d1cf1007716c508672fa63c1396bbcb807cd))
+* set up orchestrators from repos.yaml ([#399](https://github.com/inference-gateway/operator/issues/399)) ([556b197](https://github.com/inference-gateway/operator/commit/556b197a56015f09951eab6dfa642963bd0d41ea))
+
 ## [0.38.0](https://github.com/inference-gateway/operator/compare/v0.37.1...v0.38.0) (2026-11-29)
 
 ### ✨ Features

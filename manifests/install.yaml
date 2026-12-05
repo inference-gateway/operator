@@ -8579,7 +8579,7 @@ spec:
                     type: boolean
                 type: object
               image:
-                default: ghcr.io/inference-gateway/inference-gateway:0.69.1
+                default: ghcr.io/inference-gateway/inference-gateway:0.70.0
                 description: Image is the container image to use for the gateway deployment
                 type: string
               mcp:
@@ -25159,7 +25159,7 @@ spec:
         env:
         - name: WATCH_NAMESPACE_SELECTOR
           value: inference-gateway.com/managed=true
-        image: ghcr.io/inference-gateway/operator:0.38.0
+        image: ghcr.io/inference-gateway/operator:0.39.0
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:

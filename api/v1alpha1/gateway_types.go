@@ -34,7 +34,7 @@ type GatewaySpec struct {
 
 	// Image is the container image to use for the gateway deployment
 	// +optional
-	// +kubebuilder:default="ghcr.io/inference-gateway/inference-gateway:0.69.1"
+	// +kubebuilder:default="ghcr.io/inference-gateway/inference-gateway:0.70.0"
 	Image string `json:"image,omitempty"`
 
 	// Environment defines the environment type (development, staging, production)
