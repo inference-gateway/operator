@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.39.1](https://github.com/inference-gateway/operator/compare/v0.39.0...v0.39.1) (2026-12-05)
+
+### 📚 Documentation
+
+* name Taskfile.yaml in AGENTS.md ([#402](https://github.com/inference-gateway/operator/issues/402)) ([fea9b54](https://github.com/inference-gateway/operator/commit/fea9b54192c97b78742d234c5eb06565b2ab53fb))
+
 ## [0.39.0](https://github.com/inference-gateway/operator/compare/v0.38.0...v0.39.0) (2026-12-05)
 
 ### ✨ Features

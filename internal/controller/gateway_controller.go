@@ -360,7 +360,7 @@ const oidcCACertPath = "/usr/local/share/ca-certificates/oidc-ca.crt"
 // gatewayHomeDir is the image's nonroot HOME, kept writable for the ~/.infer TTS and
 // lip-sync cache despite the read-only root filesystem.
 const (
-	defaultGatewayImage   = "ghcr.io/inference-gateway/inference-gateway:0.70.0"
+	defaultGatewayImage   = "ghcr.io/inference-gateway/inference-gateway:0.71.0"
 	gatewayHomeVolumeName = "inference-gateway-home"
 	gatewayHomeDir        = "/home/nonroot"
 
