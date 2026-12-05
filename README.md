@@ -175,6 +175,7 @@ name outside the list above is skipped - it is left out of
   - **Dynamic Agent Registration**: The gateway's `A2A_AGENTS` is re-rendered and the pod rolled when the selected set changes, and discovered agents are written to the orchestrator's mounted `agents.yaml`
 - **Audio**: The gateway's Audio API - speech, sound effects and music under `/v1/audio` - is served when `spec.audio.enabled` is set, and the `Audio` column of `kubectl get gateways` shows it
   - **Local speech engine**: The built-in `local/qwen3-tts` model runs inside the gateway pod. It downloads about 1.4 GB into the pod when it starts and held about 6 GiB of memory per synthesis when measured, two at a time by default, so raise `spec.resources.limits.memory` well above the 1Gi default or the pod is killed on the first request
+- **Transcriptions**: The gateway's Transcriptions API - `POST /v1/audio/transcriptions`, served by the built-in `local/whisper-tiny` whisper.cpp engine inside the pod - is served when `spec.transcriptions.enabled` is set. Independent of `spec.audio`, so it downloads only the whisper binary and model (about 80 MB) into the pod's home
 - **Health Checks**: Automated health monitoring for external services
 
 ### Networking

@@ -79,6 +79,12 @@ type GatewaySpec struct {
 	// +kubebuilder:default={enabled: false}
 	Audio *AudioSpec `json:"audio,omitempty"`
 
+	// Transcriptions configures the gateway's Transcriptions API, served by
+	// its built-in whisper.cpp engine. Independent of Audio, so turning it
+	// on never downloads the speech synthesis models.
+	// +optional
+	Transcriptions *TranscriptionsSpec `json:"transcriptions,omitempty"`
+
 	// Resource requirements for the gateway pods
 	// +optional
 	Resources *ResourceRequirements `json:"resources,omitempty"`
@@ -823,6 +829,16 @@ type ModelRoutingSpec struct {
 // music under /v1/audio. The gateway serves none of them unless it is enabled.
 type AudioSpec struct {
 	// Enabled turns the Audio API on. Emitted as AUDIO_ENABLED.
+	// +optional
+	// +kubebuilder:default=false
+	Enabled bool `json:"enabled,omitempty"`
+}
+
+// TranscriptionsSpec contains the Transcriptions API configuration:
+// POST /v1/audio/transcriptions, transcribed in the pod by whisper.cpp with
+// the local/whisper-tiny model the gateway downloads when it starts.
+type TranscriptionsSpec struct {
+	// Enabled turns the Transcriptions API on. Emitted as TRANSCRIPTIONS_ENABLED.
 	// +optional
 	// +kubebuilder:default=false
 	Enabled bool `json:"enabled,omitempty"`

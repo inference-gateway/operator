@@ -15701,6 +15701,18 @@ spec:
                         type: object
                     type: object
                 type: object
+              transcriptions:
+                description: |-
+                  Transcriptions configures the gateway's Transcriptions API, served by
+                  its built-in whisper.cpp engine. Independent of Audio, so turning it
+                  on never downloads the speech synthesis models.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled turns the Transcriptions API on. Emitted
+                      as TRANSCRIPTIONS_ENABLED.
+                    type: boolean
+                type: object
             type: object
           status:
             description: GatewayStatus defines the observed state of Gateway.
