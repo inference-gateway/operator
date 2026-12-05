@@ -4,7 +4,8 @@ Kubernetes operator for Inference Gateway, built with controller-runtime and kub
 
 ## Commands
 
-All workflows run through [Task](https://taskfile.dev) (`task --list` for the full set):
+All workflows run through [Task](https://taskfile.dev) (`task --list` for the full set). The task file is
+`Taskfile.yaml`, not `Taskfile.yml`:
 
 - `task build` - regenerate manifests/code, format, vet, build `bin/manager`.
 - `task test` - unit/integration tests via envtest (excludes e2e), writes `cover.out`.
