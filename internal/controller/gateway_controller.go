@@ -1002,6 +1002,10 @@ func (r *GatewayReconciler) buildContainer(ctx context.Context, gateway *corev1a
 		envVars = append(envVars, corev1.EnvVar{Name: "AUDIO_ENABLED", Value: "true"})
 	}
 
+	if tr := gateway.Spec.Transcriptions; tr != nil && tr.Enabled {
+		envVars = append(envVars, corev1.EnvVar{Name: "TRANSCRIPTIONS_ENABLED", Value: "true"})
+	}
+
 	if gr := gateway.Spec.Guardrails; gr != nil && gr.Enabled {
 		envVars = append(envVars,
 			corev1.EnvVar{Name: "GUARDRAILS_ENABLED", Value: "true"},

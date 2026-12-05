@@ -1293,31 +1293,32 @@ var _ = Describe("Gateway guardrails", func() {
 	})
 })
 
-var _ = Describe("Gateway audio", func() {
+var _ = Describe("Gateway API gates", func() {
 	ctx := context.Background()
 
-	audioEnv := func(audio *corev1alpha1.AudioSpec) []corev1.EnvVar {
+	envOf := func(spec corev1alpha1.GatewaySpec) []corev1.EnvVar {
 		r := &GatewayReconciler{Client: testutil.NewFakeClient(), Scheme: gatewayTestScheme}
 		gateway := &corev1alpha1.Gateway{
 			ObjectMeta: metav1.ObjectMeta{Name: "gw", Namespace: "default"},
-			Spec:       corev1alpha1.GatewaySpec{Audio: audio},
+			Spec:       spec,
 		}
 		return r.buildDeployment(ctx, gateway, false).Spec.Template.Spec.Containers[0].Env
 	}
 
-	enabled := corev1.EnvVar{Name: "AUDIO_ENABLED", Value: "true"}
-
-	DescribeTable("emits AUDIO_ENABLED only when audio is enabled",
-		func(audio *corev1alpha1.AudioSpec, want bool) {
+	DescribeTable("emits a gate variable only when its API is enabled",
+		func(spec corev1alpha1.GatewaySpec, name string, want bool) {
 			if want {
-				Expect(audioEnv(audio)).To(ContainElement(enabled))
+				Expect(envOf(spec)).To(ContainElement(corev1.EnvVar{Name: name, Value: "true"}))
 				return
 			}
-			Expect(audioEnv(audio)).NotTo(ContainElement(HaveField("Name", "AUDIO_ENABLED")))
+			Expect(envOf(spec)).NotTo(ContainElement(HaveField("Name", name)))
 		},
-		Entry("unset", nil, false),
-		Entry("disabled", &corev1alpha1.AudioSpec{}, false),
-		Entry("enabled", &corev1alpha1.AudioSpec{Enabled: true}, true),
+		Entry("audio unset", corev1alpha1.GatewaySpec{}, "AUDIO_ENABLED", false),
+		Entry("audio disabled", corev1alpha1.GatewaySpec{Audio: &corev1alpha1.AudioSpec{}}, "AUDIO_ENABLED", false),
+		Entry("audio enabled", corev1alpha1.GatewaySpec{Audio: &corev1alpha1.AudioSpec{Enabled: true}}, "AUDIO_ENABLED", true),
+		Entry("transcriptions unset", corev1alpha1.GatewaySpec{}, "TRANSCRIPTIONS_ENABLED", false),
+		Entry("transcriptions disabled", corev1alpha1.GatewaySpec{Transcriptions: &corev1alpha1.TranscriptionsSpec{}}, "TRANSCRIPTIONS_ENABLED", false),
+		Entry("transcriptions enabled", corev1alpha1.GatewaySpec{Transcriptions: &corev1alpha1.TranscriptionsSpec{Enabled: true}}, "TRANSCRIPTIONS_ENABLED", true),
 	)
 })
 
