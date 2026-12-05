@@ -33,6 +33,7 @@ var SupportedProviders = []string{
 	"google",
 	"groq",
 	"llamacpp",
+	"local",
 	"minimax",
 	"mirelo",
 	"mistral",

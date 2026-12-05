@@ -264,10 +264,10 @@ spec:
 
   `install.yaml` does not bundle them. v1.7.0 is the version this repo tests against (`GATEWAY_API_VERSION` in `Taskfile.yaml`). Newer standard-channel releases work too.
 
-- **[agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox)** (optional) - only for Orchestrators with `runtime: Sandbox`. Install it before the operator starts, or restart the operator afterwards, so it watches Sandboxes. v1.0.12 is the version this repo tests against (`AGENT_SANDBOX_VERSION` in `Taskfile.yaml`):
+- **[agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox)** (optional) - only for Orchestrators with `runtime: Sandbox`. Install it before the operator starts, or restart the operator afterwards, so it watches Sandboxes. v1.0.13 is the version this repo tests against (`AGENT_SANDBOX_VERSION` in `Taskfile.yaml`):
 
   ```bash
-  kubectl apply -f https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.12/sandbox.yaml
+  kubectl apply -f https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.13/sandbox.yaml
   ```
 
 ## 📦 Installation
@@ -432,7 +432,7 @@ task deploy IMG=ghcr.io/inference-gateway/operator:latest
 ```
 
 `task deploy` builds the image with Docker, imports it into the local k3d cluster named `dev`
-(`k3d image import <IMG> -c dev`) and applies `config/environments/dev`. It needs Go 1.27.3+,
+(`k3d image import <IMG> -c dev`) and applies `config/environments/dev`. It needs Go 1.27.4+,
 Docker, and the k3d `dev` cluster created by `task cluster:create` - it does not work against an
 arbitrary `~/.kube/config` context.
 
