@@ -239,7 +239,7 @@ func (r *MCPReconciler) reconcileDeployment(ctx context.Context, mcp *corev1alph
 		return nil, err
 	}
 
-	return r.createOrUpdateDeployment(ctx, mcp, deployment)
+	return createOrUpdateDeployment(ctx, r.Client, deployment)
 }
 
 func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deployment {
@@ -336,9 +336,6 @@ func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deploymen
 					Volumes: volumes,
 				},
 			},
-			Strategy: appsv1.DeploymentStrategy{
-				Type: appsv1.RollingUpdateDeploymentStrategyType,
-			},
 		},
 	}
 
@@ -350,50 +347,6 @@ func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deploymen
 	}
 
 	return deployment
-}
-
-// createOrUpdateDeployment creates or updates the Deployment resource
-func (r *MCPReconciler) createOrUpdateDeployment(ctx context.Context, mcp *corev1alpha1.MCP, deployment *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	if deployment == nil {
-		logger.V(1).Info("deployment spec is nil, skipping deployment creation", "mcp", mcp.Name)
-		return nil, nil
-	}
-
-	found := &appsv1.Deployment{}
-	err := r.Get(ctx, types.NamespacedName{Name: deployment.Name, Namespace: deployment.Namespace}, found)
-
-	switch {
-	case apierrors.IsNotFound(err):
-		logger.Info("creating deployment", "deployment", deployment.Name)
-		if err = r.Create(ctx, deployment); err != nil {
-			return nil, fmt.Errorf("failed to create deployment %s: %w", deployment.Name, err)
-		}
-		return deployment, nil
-	case err != nil:
-		return nil, fmt.Errorf("failed to get deployment %s: %w", deployment.Name, err)
-	}
-
-	return r.updateDeploymentIfNeeded(ctx, mcp, deployment, found)
-}
-
-func (r *MCPReconciler) updateDeploymentIfNeeded(ctx context.Context, _ *corev1alpha1.MCP, deployment *appsv1.Deployment, found *appsv1.Deployment) (*appsv1.Deployment, error) {
-	logger := log.FromContext(ctx)
-
-	if reflect.DeepEqual(&deployment.Spec, &found.Spec) {
-		logger.V(1).Info("deployment up-to-date, no update needed", "deployment", found.Name)
-		return found, nil
-	}
-
-	found.Spec = deployment.Spec
-
-	if err := r.Update(ctx, found); err != nil {
-		return nil, fmt.Errorf("failed to update deployment %s: %w", found.Name, err)
-	}
-
-	logger.Info("updated deployment", "deployment", found.Name)
-	return found, nil
 }
 
 // reconcileService reconciles the Service for the MCP.
