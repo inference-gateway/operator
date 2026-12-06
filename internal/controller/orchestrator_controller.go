@@ -234,7 +234,7 @@ func (r *OrchestratorReconciler) reconcileAgentsConfigMap(ctx context.Context, o
 
 	discoveredURLs := make([]string, 0, len(discoveredAgents))
 	for _, agent := range discoveredAgents {
-		discoveredURLs = append(discoveredURLs, discoveredAgentURL(&agent))
+		discoveredURLs = append(discoveredURLs, agentServiceURL(&agent))
 	}
 	sort.Strings(discoveredURLs)
 
@@ -287,15 +287,6 @@ func (r *OrchestratorReconciler) discoverAgents(ctx context.Context, orch *corev
 	return agentList.Items, err
 }
 
-// discoveredAgentURL returns the in-cluster Service URL of a discovered Agent.
-func discoveredAgentURL(agent *corev1alpha1.Agent) string {
-	port := agent.Spec.Port
-	if port == 0 {
-		port = defaultAgentPort
-	}
-	return fmt.Sprintf("http://%s.%s.svc.cluster.local:%d", agent.Name, agent.Namespace, port)
-}
-
 // buildAgentsYAML constructs an agents.yaml document in the CLI's AgentsConfig schema.
 // Static spec.a2a.agents get synthetic names (kept for backward compat), followed by the
 // discovered Agent CRs sorted by name for determinism.
@@ -315,9 +306,8 @@ func buildAgentsYAML(staticAgents []string, discoveredAgents []corev1alpha1.Agen
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
 
 	for _, agent := range sorted {
-		url := discoveredAgentURL(&agent)
 		fmt.Fprintf(&sb, "  - name: %s\n", agent.Name)
-		fmt.Fprintf(&sb, "    url: %s\n", url)
+		fmt.Fprintf(&sb, "    url: %s\n", agentServiceURL(&agent))
 		sb.WriteString("    enabled: true\n")
 		sb.WriteString("    run: false\n")
 	}
