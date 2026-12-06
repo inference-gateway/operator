@@ -30,6 +30,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
+	intstr "k8s.io/apimachinery/pkg/util/intstr"
+	ptr "k8s.io/utils/ptr"
 	reconcile "sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	corev1alpha1 "github.com/inference-gateway/operator/api/v1alpha1"
@@ -254,6 +256,36 @@ var _ = Describe("MCPReconciler", func() {
 					}
 				}, false, false, true),
 		)
+	})
+
+	Context("buildDeployment", func() {
+		It("leaves HPA-owned replicas and the server-defaulted strategy alone on update", func() {
+			reconciler := &MCPReconciler{}
+			mcp := &corev1alpha1.MCP{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-mcp", Namespace: "default"},
+				Spec: corev1alpha1.MCPSpec{
+					Image:    "test:image",
+					Replicas: ptr.To(int32(2)),
+					HPA:      &corev1alpha1.HPASpec{Enabled: true},
+				},
+			}
+			serverDefaultRollingPercent := intstr.FromString("25%")
+			live := reconciler.buildDeployment(mcp)
+			live.Spec.Replicas = ptr.To(int32(4))
+			live.Spec.Strategy = appsv1.DeploymentStrategy{
+				Type: appsv1.RollingUpdateDeploymentStrategyType,
+				RollingUpdate: &appsv1.RollingUpdateDeployment{
+					MaxUnavailable: &serverDefaultRollingPercent,
+					MaxSurge:       &serverDefaultRollingPercent,
+				},
+			}
+
+			changes := applyDeploymentDrift(live, reconciler.buildDeployment(mcp))
+
+			Expect(changes).NotTo(ContainElement(HavePrefix("replicas")))
+			Expect(changes).NotTo(ContainElement("strategy"))
+			Expect(*live.Spec.Replicas).To(Equal(int32(4)))
+		})
 	})
 
 	Context("Service reconciliation", func() {
