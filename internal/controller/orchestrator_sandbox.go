@@ -280,11 +280,16 @@ func sandboxRollout(suspend bool, sandbox *unstructured.Unstructured, templateHa
 	}
 }
 
-// daemonIdledOut reports that the daemon's pod exited 0, which the daemon only
-// does when it idles out. agent-sandbox leaves a succeeded pod terminal.
+// daemonIdledOut reports that the running daemon's pod exited 0, which the
+// daemon only does when it idles out. agent-sandbox keeps Finished=True while
+// suspended and until it reconciles a resume, so only a running, unsuspended
+// Sandbox counts, or a resume would park it again straight away.
 func daemonIdledOut(sandbox *unstructured.Unstructured) bool {
+	mode, _, _ := unstructured.NestedString(sandbox.Object, "spec", "operatingMode")
 	status, reason, _ := sandboxCondition(sandbox, sandboxConditionFinished)
-	return status == string(metav1.ConditionTrue) && reason == sandboxReasonPodSucceeded
+	return mode == string(corev1alpha1.SandboxRunning) &&
+		!sandboxConditionTrue(sandbox, sandboxConditionSuspended) &&
+		status == string(metav1.ConditionTrue) && reason == sandboxReasonPodSucceeded
 }
 
 // parkIdleDaemon suspends the Orchestrator whose daemon idled out, the way a

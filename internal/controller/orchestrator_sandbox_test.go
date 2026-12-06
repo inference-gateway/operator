@@ -436,7 +436,8 @@ var _ = Describe("Orchestrator with runtime: Sandbox", func() {
 		updateOrchestrator("idle", func(spec *corev1alpha1.OrchestratorSpec) {
 			spec.Sandbox.OperatingMode = corev1alpha1.SandboxRunning
 		})
-		reportSandbox("idle", trueCondition("Suspended"))
+		finishedKeptWhileSuspended := map[string]any{"type": "Finished", "status": "True", "reason": "PodSucceeded"}
+		reportSandbox("idle", trueCondition("Suspended"), finishedKeptWhileSuspended)
 		reconcile("idle")
 		sandbox = getSandbox("idle")
 		Expect(sandbox.Object["spec"]).To(SatisfyAll(
@@ -444,6 +445,9 @@ var _ = Describe("Orchestrator with runtime: Sandbox", func() {
 			Not(HaveKey("shutdownTime")),
 		))
 		Expect(sandbox.GetAnnotations()).NotTo(HaveKey("inference-gateway.com/idle-since"))
+
+		reconcile("idle")
+		Expect(getOrchestrator("idle").Spec.Sandbox.OperatingMode).To(Equal(corev1alpha1.SandboxRunning), "the resume was parked again before agent-sandbox saw it")
 	})
 
 	It("expires the Sandbox at spec.sandbox.shutdownTime and deletes the Orchestrator once it reports so", func() {

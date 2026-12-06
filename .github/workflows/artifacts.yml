@@ -39,7 +39,7 @@ jobs:
         uses: goreleaser/goreleaser-action@v7.3.0
         with:
           install-only: true
-          version: v2.16.0
+          version: v2.20.4
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4.8.0
