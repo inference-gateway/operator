@@ -8,7 +8,7 @@ RUN go mod download
 COPY main.go ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mcp-server .
 
-FROM alpine:3.20
+FROM alpine:3.25
 
 RUN apk --no-cache add ca-certificates && \
     addgroup -S app && adduser -S app -G app
