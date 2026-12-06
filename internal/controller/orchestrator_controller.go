@@ -81,6 +81,12 @@ const (
 	bindingTLSMountPath = "/etc/infer/tls"
 )
 
+// The OTLP receiver as the Orchestrator's pod serves it.
+const (
+	defaultReceiverPort = 4318
+	receiverPortName    = "otlp-http"
+)
+
 const nothingToRunMessage = "the daemon has nothing to run: enable a channel in spec.channels, set spec.daemon.binding or spec.tools.schedule, " +
 	"or enable the heartbeat or the A2A server through spec.env"
 
@@ -221,8 +227,6 @@ func deploymentState(deployment *appsv1.Deployment) workloadState {
 // updates. With discovery on, this mount supersedes INFER_A2A_AGENTS, which stays only for
 // backward compatibility.
 func (r *OrchestratorReconciler) reconcileAgentsConfigMap(ctx context.Context, orch *corev1alpha1.Orchestrator) ([]string, string, error) {
-	logger := log.FromContext(ctx)
-
 	if !orch.Spec.A2A.Enabled || !orch.Spec.A2A.ServiceDiscovery.Enabled {
 		return nil, "", nil
 	}
@@ -240,43 +244,46 @@ func (r *OrchestratorReconciler) reconcileAgentsConfigMap(ctx context.Context, o
 
 	agentsYAML := buildAgentsYAML(orch.Spec.A2A.Agents, discoveredAgents)
 
-	cmName := orch.Name + "-agents"
+	if err := r.upsertConfigMap(ctx, orch, orch.Name+"-agents", "agents.yaml", agentsYAML); err != nil {
+		return nil, "", err
+	}
+	return discoveredURLs, agentsYAML, nil
+}
+
+// upsertConfigMap keeps the Orchestrator-owned ConfigMap name holding content
+// under key, creating it when missing and updating it when the content differs.
+func (r *OrchestratorReconciler) upsertConfigMap(ctx context.Context, orch *corev1alpha1.Orchestrator, name, key, content string) error {
+	logger := log.FromContext(ctx)
+
 	cm := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      cmName,
+			Name:      name,
 			Namespace: orch.Namespace,
 			Labels:    map[string]string{"app": orch.Name},
 		},
-		Data: map[string]string{
-			"agents.yaml": agentsYAML,
-		},
+		Data: map[string]string{key: content},
 	}
 
 	if err := controllerutil.SetControllerReference(orch, cm, r.Scheme); err != nil {
-		return nil, "", err
+		return err
 	}
 
 	found := &corev1.ConfigMap{}
-	err = r.Get(ctx, types.NamespacedName{Name: cmName, Namespace: orch.Namespace}, found)
-	if err != nil && apierrors.IsNotFound(err) {
-		logger.Info("creating agents configmap", "ConfigMap.Name", cmName)
-		if err = r.Create(ctx, cm); err != nil {
-			return nil, "", err
-		}
-		return discoveredURLs, agentsYAML, nil
-	} else if err != nil {
-		return nil, "", err
+	err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: orch.Namespace}, found)
+	if apierrors.IsNotFound(err) {
+		logger.Info("creating configmap", "ConfigMap.Name", name)
+		return r.Create(ctx, cm)
+	}
+	if err != nil {
+		return err
 	}
 
-	if found.Data == nil || found.Data["agents.yaml"] != agentsYAML {
+	if found.Data == nil || found.Data[key] != content {
 		found.Data = cm.Data
-		logger.Info("updating agents configmap", "ConfigMap.Name", cmName, "agentCount", len(discoveredAgents))
-		if err = r.Update(ctx, found); err != nil {
-			return nil, "", err
-		}
+		logger.Info("updating configmap", "ConfigMap.Name", name)
+		return r.Update(ctx, found)
 	}
-
-	return discoveredURLs, agentsYAML, nil
+	return nil
 }
 
 // discoverAgents lists Agent CRs in the configured namespace filtered by the label selector.
@@ -320,8 +327,6 @@ func buildAgentsYAML(staticAgents []string, discoveredAgents []corev1alpha1.Agen
 // discovered URLs and the rendered mcp.yaml, whose hash on the pod template rolls
 // the pod when it changes, since a ConfigMap mounted with subPath never updates.
 func (r *OrchestratorReconciler) reconcileMCPsConfigMap(ctx context.Context, orch *corev1alpha1.Orchestrator) ([]string, string, error) {
-	logger := log.FromContext(ctx)
-
 	if !rendersMCPs(orch.Spec.MCP) {
 		return nil, "", nil
 	}
@@ -342,42 +347,9 @@ func (r *OrchestratorReconciler) reconcileMCPsConfigMap(ctx context.Context, orc
 		return nil, "", err
 	}
 
-	cmName := orch.Name + "-mcps"
-	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cmName,
-			Namespace: orch.Namespace,
-			Labels:    map[string]string{"app": orch.Name},
-		},
-		Data: map[string]string{
-			"mcp.yaml": mcpYAML,
-		},
-	}
-
-	if err := controllerutil.SetControllerReference(orch, cm, r.Scheme); err != nil {
+	if err := r.upsertConfigMap(ctx, orch, orch.Name+"-mcps", "mcp.yaml", mcpYAML); err != nil {
 		return nil, "", err
 	}
-
-	found := &corev1.ConfigMap{}
-	err = r.Get(ctx, types.NamespacedName{Name: cmName, Namespace: orch.Namespace}, found)
-	if err != nil && apierrors.IsNotFound(err) {
-		logger.Info("creating mcps configmap", "ConfigMap.Name", cmName)
-		if err = r.Create(ctx, cm); err != nil {
-			return nil, "", err
-		}
-		return discoveredURLs, mcpYAML, nil
-	} else if err != nil {
-		return nil, "", err
-	}
-
-	if found.Data == nil || found.Data["mcp.yaml"] != mcpYAML {
-		found.Data = cm.Data
-		logger.Info("updating mcps configmap", "ConfigMap.Name", cmName, "mcpCount", len(discoveredMCPs))
-		if err = r.Update(ctx, found); err != nil {
-			return nil, "", err
-		}
-	}
-
 	return discoveredURLs, mcpYAML, nil
 }
 
@@ -506,14 +478,10 @@ func buildOrchestratorPodTemplate(orch *corev1alpha1.Orchestrator, agentsYAML, m
 		Resources: orch.Spec.Resources,
 	}
 
-	if orch.Spec.Telemetry != nil && orch.Spec.Telemetry.Receiver != nil && orch.Spec.Telemetry.Receiver.Enabled {
-		port := orch.Spec.Telemetry.Receiver.Port
-		if port == 0 {
-			port = 4318
-		}
+	if receiverEnabled(orch.Spec.Telemetry) {
 		container.Ports = append(container.Ports, corev1.ContainerPort{
-			Name:          "otlp-http",
-			ContainerPort: port,
+			Name:          receiverPortName,
+			ContainerPort: receiverPort(orch.Spec.Telemetry.Receiver),
 			Protocol:      corev1.ProtocolTCP,
 		})
 	}
@@ -826,14 +794,10 @@ func orchestratorTelemetryEnvVars(tel *corev1alpha1.TelemetrySpec) []corev1.EnvV
 		return envVars
 	}
 
-	if tel.Receiver != nil && tel.Receiver.Enabled {
-		port := tel.Receiver.Port
-		if port == 0 {
-			port = 4318
-		}
+	if receiverEnabled(tel) {
 		envVars = append(envVars, corev1.EnvVar{
 			Name:  "INFER_TELEMETRY_RECEIVER_ADDRESS",
-			Value: fmt.Sprintf("0.0.0.0:%d", port),
+			Value: fmt.Sprintf("0.0.0.0:%d", receiverPort(tel.Receiver)),
 		})
 	}
 
@@ -858,12 +822,9 @@ func orchestratorTelemetryEnvVars(tel *corev1alpha1.TelemetrySpec) []corev1.EnvV
 // receiver port based on spec.telemetry.receiver.enabled.
 func (r *OrchestratorReconciler) reconcileReceiverService(ctx context.Context, orch *corev1alpha1.Orchestrator) error {
 	var port *corev1.ServicePort
-	if orch.Spec.Telemetry != nil && orch.Spec.Telemetry.Receiver != nil && orch.Spec.Telemetry.Receiver.Enabled {
-		receiverPort := orch.Spec.Telemetry.Receiver.Port
-		if receiverPort == 0 {
-			receiverPort = 4318
-		}
-		port = &corev1.ServicePort{Name: "otlp-http", Protocol: corev1.ProtocolTCP, Port: receiverPort, TargetPort: intstr.FromInt32(receiverPort)}
+	if receiverEnabled(orch.Spec.Telemetry) {
+		listenPort := receiverPort(orch.Spec.Telemetry.Receiver)
+		port = &corev1.ServicePort{Name: receiverPortName, Protocol: corev1.ProtocolTCP, Port: listenPort, TargetPort: intstr.FromInt32(listenPort)}
 	}
 	return r.reconcilePortService(ctx, orch, orch.Name+"-receiver", port, corev1alpha1.DaemonBindingServiceSpec{})
 }
@@ -1005,8 +966,7 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 		meta.SetStatusCondition(&orch.Status.Conditions, discoveredMCPCondition)
 	}
 
-	if orch.Spec.Telemetry != nil && orch.Spec.Telemetry.Receiver != nil && orch.Spec.Telemetry.Receiver.Enabled &&
-		telegramEnabled(orch.Spec.Channels) {
+	if receiverEnabled(orch.Spec.Telemetry) && telegramEnabled(orch.Spec.Channels) {
 		meta.SetStatusCondition(&orch.Status.Conditions, metav1.Condition{
 			Type:               "ReceiverPortContention",
 			Status:             metav1.ConditionTrue,
@@ -1032,6 +992,19 @@ func (r *OrchestratorReconciler) updateStatus(ctx context.Context, orch *corev1a
 // telegramEnabled reports whether the daemon polls Telegram.
 func telegramEnabled(channels *corev1alpha1.ChannelsSpec) bool {
 	return channels != nil && channels.Telegram != nil && channels.Telegram.Enabled
+}
+
+// receiverEnabled reports whether the daemon serves the OTLP receiver.
+func receiverEnabled(tel *corev1alpha1.TelemetrySpec) bool {
+	return tel != nil && tel.Receiver != nil && tel.Receiver.Enabled
+}
+
+// receiverPort is the OTLP receiver's port, the CRD's default when the spec leaves it out.
+func receiverPort(receiver *corev1alpha1.ReceiverSpec) int32 {
+	if receiver.Port == 0 {
+		return defaultReceiverPort
+	}
+	return receiver.Port
 }
 
 // discoverySelects reports whether a service discovery selector matches the labels.
