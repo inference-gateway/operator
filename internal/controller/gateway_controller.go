@@ -437,7 +437,7 @@ func serverMTLSEnabled(gateway *corev1alpha1.Gateway) bool {
 // TLS listener. Under mutual TLS it falls back to a TCP probe, since the kubelet
 // has no client certificate to complete the handshake with.
 func healthProbe(gateway *corev1alpha1.Gateway) *corev1.Probe {
-	port := intstr.FromInt(int(gatewayServerPort(gateway)))
+	port := intstr.FromInt32(gatewayServerPort(gateway))
 
 	handler := corev1.ProbeHandler{
 		HTTPGet: &corev1.HTTPGetAction{
@@ -1108,7 +1108,7 @@ func desiredService(ctx context.Context, gateway *corev1alpha1.Gateway) *corev1.
 		logger.V(1).Info("Adding metrics port to Service", "port", metricsPort)
 		servicePorts = append(servicePorts, corev1.ServicePort{
 			Port:       metricsPort,
-			TargetPort: intstr.FromInt(int(metricsPort)),
+			TargetPort: intstr.FromInt32(metricsPort),
 			Protocol:   corev1.ProtocolTCP,
 			Name:       "metrics",
 		})

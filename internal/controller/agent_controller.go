@@ -183,10 +183,7 @@ func buildAgentService(agent *corev1alpha1.Agent) *corev1.Service {
 	labels := map[string]string{
 		"app": agent.Name,
 	}
-	port := agent.Spec.Port
-	if port <= 0 {
-		port = defaultAgentPort
-	}
+	port := agentPort(agent)
 	return &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      agent.Name,
@@ -198,7 +195,7 @@ func buildAgentService(agent *corev1alpha1.Agent) *corev1.Service {
 			Ports: []corev1.ServicePort{{
 				Name:       "http",
 				Port:       port,
-				TargetPort: intstrFromInt(int(port)),
+				TargetPort: intstr.FromInt32(port),
 			}},
 		},
 	}
@@ -233,11 +230,20 @@ func agentAdvertisedURL(agent *corev1alpha1.Agent) string {
 	if agent.Spec.Card.URL != "" {
 		return agent.Spec.Card.URL
 	}
-	port := agent.Spec.Port
-	if port <= 0 {
-		port = defaultAgentPort
+	return agentServiceURL(agent)
+}
+
+// agentServiceURL returns the in-cluster URL of the Service buildAgentService creates for the agent.
+func agentServiceURL(agent *corev1alpha1.Agent) string {
+	return fmt.Sprintf("http://%s.%s.svc.cluster.local:%d", agent.Name, agent.Namespace, agentPort(agent))
+}
+
+// agentPort is the port the agent listens on, from spec.port or defaultAgentPort when unset.
+func agentPort(agent *corev1alpha1.Agent) int32 {
+	if agent.Spec.Port > 0 {
+		return agent.Spec.Port
 	}
-	return fmt.Sprintf("http://%s.%s.svc.cluster.local:%d", agent.Name, agent.Namespace, port)
+	return defaultAgentPort
 }
 
 // agentCardPort returns the port to query for the agent's well-known card, preferring
@@ -337,11 +343,6 @@ func (r *AgentReconciler) buildAgentDeployment(agent *corev1alpha1.Agent) *appsv
 
 	env := r.buildAgentEnvironmentVars(agent)
 
-	port := defaultAgentPort
-	if agent.Spec.Port > 0 {
-		port = agent.Spec.Port
-	}
-
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      agent.Name,
@@ -360,7 +361,7 @@ func (r *AgentReconciler) buildAgentDeployment(agent *corev1alpha1.Agent) *appsv
 						Image:     agent.Spec.Image,
 						Resources: agent.Spec.Resources,
 						Ports: []corev1.ContainerPort{{
-							ContainerPort: port,
+							ContainerPort: agentPort(agent),
 						}},
 					}},
 				},
@@ -614,11 +615,6 @@ func telemetryExporterValue(configured bool, key string) string {
 		return key
 	}
 	return "none"
-}
-
-// intstrFromInt returns an IntOrString for a port.
-func intstrFromInt(i int) intstr.IntOrString {
-	return intstr.IntOrString{Type: intstr.Int, IntVal: int32(i)}
 }
 
 // SetupWithManager sets up the controller with the Manager.
