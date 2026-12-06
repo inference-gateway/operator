@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.39.2](https://github.com/inference-gateway/operator/compare/v0.39.1...v0.39.2) (2026-12-06)
+
+### ♻️ Improvements
+
+* **agent:** single agentPort helper and agentServiceURL ([#412](https://github.com/inference-gateway/operator/issues/412)) ([5657959](https://github.com/inference-gateway/operator/commit/56579593bec996425319ff4757cddfd1c43072f9))
+* **examples:** bump mcp-memory-server alpine to 3.25 ([#411](https://github.com/inference-gateway/operator/issues/411)) ([713fe77](https://github.com/inference-gateway/operator/commit/713fe77e4e0847936638a591bb74e485477a39ee))
+* **mcp:** reuse shared createOrUpdateDeployment helper ([#413](https://github.com/inference-gateway/operator/issues/413)) ([acaad12](https://github.com/inference-gateway/operator/commit/acaad1260d4baab50a69804dba493c0ed9533f0f)), closes [#405](https://github.com/inference-gateway/operator/issues/405)
+* **mcp:** share server port and URL helpers with discovery ([#410](https://github.com/inference-gateway/operator/issues/410)) ([4c03108](https://github.com/inference-gateway/operator/commit/4c03108080922c05d6f5905e25c9373663ebffe0)), closes [#406](https://github.com/inference-gateway/operator/issues/406)
+* **orchestrator:** share configmap upsert and receiver port ([#414](https://github.com/inference-gateway/operator/issues/414)) ([29a490b](https://github.com/inference-gateway/operator/commit/29a490b5b51d3f80ad945560f42c7754d521e26d)), closes [#408](https://github.com/inference-gateway/operator/issues/408)
+
+### 👷 CI
+
+* **deps:** bump rancher/k3s ([#404](https://github.com/inference-gateway/operator/issues/404)) ([ecdb396](https://github.com/inference-gateway/operator/commit/ecdb3962ffbdbaa2f3099217f91d6d391b980235))
+
+### 🔧 Miscellaneous
+
+* **deps:** bump flox dependencies to latest ([#403](https://github.com/inference-gateway/operator/issues/403)) ([d96dd66](https://github.com/inference-gateway/operator/commit/d96dd669cded1dd5ec20c49cfff45660cbc747f0))
+
 ## [0.39.1](https://github.com/inference-gateway/operator/compare/v0.39.0...v0.39.1) (2026-12-05)
 
 ### 📚 Documentation

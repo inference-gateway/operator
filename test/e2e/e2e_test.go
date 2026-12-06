@@ -41,7 +41,7 @@ const namespace = "inference-gateway-system"
 const testNamespace = "inference-gateway"
 
 // defaultGatewayImage is the CRD default for spec.image on a Gateway.
-const defaultGatewayImage = "ghcr.io/inference-gateway/inference-gateway:0.71.0"
+const defaultGatewayImage = "ghcr.io/inference-gateway/inference-gateway:0.71.2"
 
 var _ = Describe("Operator", Ordered, func() {
 	var controllerPodName string
