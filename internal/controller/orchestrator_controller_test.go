@@ -703,6 +703,27 @@ var _ = Describe("Orchestrator with MCP servers and no discovery", func() {
 	})
 })
 
+var _ = Describe("upsertConfigMap", func() {
+	ctx := context.Background()
+
+	It("creates the ConfigMap labelled and owned by the Orchestrator, then updates it when the content changes", func() {
+		orch := &corev1alpha1.Orchestrator{ObjectMeta: metav1.ObjectMeta{Name: "orch", Namespace: "default", UID: "orch-uid"}}
+		r := &OrchestratorReconciler{Client: testutil.NewFakeClient(), Scheme: testutil.Scheme()}
+		key := types.NamespacedName{Name: "orch-agents", Namespace: "default"}
+
+		Expect(r.upsertConfigMap(ctx, orch, key.Name, "agents.yaml", "agents:\n")).To(Succeed())
+		cm := &corev1.ConfigMap{}
+		Expect(r.Get(ctx, key, cm)).To(Succeed())
+		Expect(cm.Labels).To(Equal(map[string]string{"app": "orch"}))
+		Expect(metav1.IsControlledBy(cm, orch)).To(BeTrue())
+		Expect(cm.Data).To(Equal(map[string]string{"agents.yaml": "agents:\n"}))
+
+		Expect(r.upsertConfigMap(ctx, orch, key.Name, "agents.yaml", "agents:\n  - name: a\n")).To(Succeed())
+		Expect(r.Get(ctx, key, cm)).To(Succeed())
+		Expect(cm.Data).To(Equal(map[string]string{"agents.yaml": "agents:\n  - name: a\n"}))
+	})
+})
+
 var _ = Describe("buildOrchestratorDeployment with MCP service discovery", func() {
 	makeOrchestratorWithMCPDiscovery := func(enabled bool) *corev1alpha1.Orchestrator {
 		return &corev1alpha1.Orchestrator{
