@@ -412,7 +412,7 @@ var _ = Describe("MCPReconciler", func() {
 					return &corev1alpha1.MCP{
 						ObjectMeta: metav1.ObjectMeta{
 							Name:      "test-url-custom",
-							Namespace: "default",
+							Namespace: "production",
 						},
 						Spec: corev1alpha1.MCPSpec{
 							Image: "test:image",

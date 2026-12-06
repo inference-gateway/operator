@@ -458,28 +458,13 @@ func buildMCPsYAML(spec corev1alpha1.OrchestratorMCPSpec, discoveredMCPs []corev
 	return string(rendered), nil
 }
 
-// mcpURL returns the URL for an MCP CR. It prefers Status.URL (already TLS- and
-// path-aware, populated by the MCP controller) and falls back to a deterministic
-// construction when status has not been populated yet.
+// mcpURL returns the URL for an MCP CR. It prefers Status.URL, populated by the MCP
+// controller, and falls back to the same in-cluster URL while status is still empty.
 func mcpURL(mcp *corev1alpha1.MCP) string {
 	if mcp.Status.URL != "" {
 		return mcp.Status.URL
 	}
-	scheme := "http"
-	port := defaultServerPort
-	path := "/mcp"
-	if mcp.Spec.Server != nil {
-		if mcp.Spec.Server.Port != 0 {
-			port = mcp.Spec.Server.Port
-		}
-		if mcp.Spec.Server.TLS != nil && mcp.Spec.Server.TLS.Enabled {
-			scheme = "https"
-		}
-		if mcp.Spec.Server.Path != "" {
-			path = mcp.Spec.Server.Path
-		}
-	}
-	return fmt.Sprintf("%s://%s-service.%s.svc.cluster.local:%d%s", scheme, mcp.Name, mcp.Namespace, port, path)
+	return mcpServiceURL(mcp)
 }
 
 // reconcileDeployment ensures the Orchestrator's singleton Deployment exists and matches the spec.

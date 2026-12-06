@@ -251,7 +251,7 @@ func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deploymen
 		return nil
 	}
 
-	port := defaultPort
+	port := mcpServerPort(mcp)
 	command := []string{defaultCommand}
 	var args []string
 
@@ -266,10 +266,6 @@ func (r *MCPReconciler) buildDeployment(mcp *corev1alpha1.MCP) *appsv1.Deploymen
 	volumeMounts := []corev1.VolumeMount{}
 
 	if mcp.Spec.Server != nil {
-		if mcp.Spec.Server.Port != 0 {
-			port = mcp.Spec.Server.Port
-		}
-
 		envVars = append(envVars, corev1.EnvVar{
 			Name:  envServerPort,
 			Value: fmt.Sprintf("%d", port),
@@ -424,11 +420,6 @@ func (r *MCPReconciler) buildService(mcp *corev1alpha1.MCP) *corev1.Service {
 		return nil
 	}
 
-	port := defaultPort
-	if mcp.Spec.Server != nil && mcp.Spec.Server.Port != 0 {
-		port = mcp.Spec.Server.Port
-	}
-
 	service := &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      mcp.Name + serviceSuffix,
@@ -444,7 +435,7 @@ func (r *MCPReconciler) buildService(mcp *corev1alpha1.MCP) *corev1.Service {
 			Ports: []corev1.ServicePort{
 				{
 					Name:     httpPortName,
-					Port:     port,
+					Port:     mcpServerPort(mcp),
 					Protocol: corev1.ProtocolTCP,
 				},
 			},
@@ -524,23 +515,30 @@ func (r *MCPReconciler) updateStatus(ctx context.Context, mcp *corev1alpha1.MCP,
 	return nil
 }
 
-// buildServiceURL constructs the URL for the MCP service
+// buildServiceURL constructs the URL for the MCP service, empty until the Service exists.
 func (r *MCPReconciler) buildServiceURL(mcp *corev1alpha1.MCP, service *corev1.Service) string {
 	if service == nil {
 		return ""
 	}
+	return mcpServiceURL(mcp)
+}
 
+// mcpServiceURL returns the in-cluster URL of the Service the MCP reconciler creates for mcp.
+// It is the one definition shared by status.url and the Gateway and Orchestrator discovery fallback.
+func mcpServiceURL(mcp *corev1alpha1.MCP) string {
 	scheme := httpScheme
 	if mcp.Spec.Server != nil && mcp.Spec.Server.TLS != nil && mcp.Spec.Server.TLS.Enabled {
 		scheme = httpsScheme
 	}
+	return fmt.Sprintf("%s://%s.%s.svc.cluster.local:%d%s", scheme, mcp.Name+serviceSuffix, mcp.Namespace, mcpServerPort(mcp), mcpProtocolPath(mcp))
+}
 
-	port := defaultPort
-	if mcp.Spec.Server != nil && mcp.Spec.Server.Port != 0 {
-		port = mcp.Spec.Server.Port
+// mcpServerPort returns the port the MCP server listens on, spec.server.port or defaultPort when unset.
+func mcpServerPort(mcp *corev1alpha1.MCP) int32 {
+	if mcp.Spec.Server == nil || mcp.Spec.Server.Port == 0 {
+		return defaultPort
 	}
-
-	return fmt.Sprintf("%s://%s.%s.svc.cluster.local:%d%s", scheme, service.Name, service.Namespace, port, mcpProtocolPath(mcp))
+	return mcp.Spec.Server.Port
 }
 
 // mcpProtocolPath returns the MCP protocol path for the given MCP CR, defaulting

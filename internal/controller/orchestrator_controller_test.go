@@ -662,6 +662,16 @@ var _ = Describe("buildMCPsYAML", func() {
 	})
 })
 
+var _ = Describe("mcpURL", func() {
+	It("falls back to the URL the MCP reconciler writes to status.url when spec.server is unset", func() {
+		mcp := &corev1alpha1.MCP{ObjectMeta: metav1.ObjectMeta{Name: "bare", Namespace: "mcp"}}
+		reconciler := &MCPReconciler{}
+		statusURL := reconciler.buildServiceURL(mcp, reconciler.buildService(mcp))
+		Expect(mcpURL(mcp)).To(Equal(statusURL))
+		Expect(mcpURL(mcp)).To(Equal("http://bare-service.mcp.svc.cluster.local:3000/mcp"))
+	})
+})
+
 var _ = Describe("Orchestrator with MCP servers and no discovery", func() {
 	ctx := context.Background()
 
