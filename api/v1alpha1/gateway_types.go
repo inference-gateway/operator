@@ -226,6 +226,13 @@ type MetricsSpec struct {
 	// +kubebuilder:default=false
 	Enabled bool `json:"enabled,omitempty"`
 
+	// Host is the interface the Gateway binds its metrics endpoint to
+	// (TELEMETRY_METRICS_HOST). Defaults to 0.0.0.0 so the metrics Service
+	// port stays reachable even when spec.server.host is narrower.
+	// Gateway only - ignored by Agent and Orchestrator workloads.
+	// +optional
+	Host string `json:"host,omitempty"`
+
 	// Port for metrics endpoint
 	// +optional
 	// +kubebuilder:default=9464

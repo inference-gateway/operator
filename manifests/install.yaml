@@ -7002,6 +7002,13 @@ spec:
                                 type: integer
                             type: object
                         type: object
+                      host:
+                        description: |-
+                          Host is the interface the Gateway binds its metrics endpoint to
+                          (TELEMETRY_METRICS_HOST). Defaults to 0.0.0.0 so the metrics Service
+                          port stays reachable even when spec.server.host is narrower.
+                          Gateway only - ignored by Agent and Orchestrator workloads.
+                        type: string
                       port:
                         default: 9464
                         description: Port for metrics endpoint
@@ -15644,6 +15651,13 @@ spec:
                                 type: integer
                             type: object
                         type: object
+                      host:
+                        description: |-
+                          Host is the interface the Gateway binds its metrics endpoint to
+                          (TELEMETRY_METRICS_HOST). Defaults to 0.0.0.0 so the metrics Service
+                          port stays reachable even when spec.server.host is narrower.
+                          Gateway only - ignored by Agent and Orchestrator workloads.
+                        type: string
                       port:
                         default: 9464
                         description: Port for metrics endpoint
@@ -24258,6 +24272,13 @@ spec:
                                 type: integer
                             type: object
                         type: object
+                      host:
+                        description: |-
+                          Host is the interface the Gateway binds its metrics endpoint to
+                          (TELEMETRY_METRICS_HOST). Defaults to 0.0.0.0 so the metrics Service
+                          port stays reachable even when spec.server.host is narrower.
+                          Gateway only - ignored by Agent and Orchestrator workloads.
+                        type: string
                       port:
                         default: 9464
                         description: Port for metrics endpoint
