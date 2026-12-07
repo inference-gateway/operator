@@ -29,6 +29,8 @@ jobs:
     steps:
       - name: Clone the code
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v7.1.0
@@ -57,6 +59,8 @@ jobs:
     steps:
       - name: Clone the code
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v7.1.0
@@ -127,6 +131,8 @@ jobs:
     steps:
       - name: Clone the code
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v7.1.0
