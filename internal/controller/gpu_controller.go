@@ -489,7 +489,7 @@ func defaultCheckReady(ctx context.Context, url, token string) error {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	httpClient := &http.Client{Timeout: 5 * time.Second}
+	httpClient := newWorkloadHTTPClient(5 * time.Second)
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err

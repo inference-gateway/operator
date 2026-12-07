@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -753,6 +754,21 @@ var _ = Describe("Agent Controller", func() {
 
 			_, err := getAgentCard(&http.Client{Timeout: 2 * time.Second}, server.URL)
 			Expect(err).To(MatchError(ContainSubstring("agent card exceeds")))
+		})
+
+		It("does not follow redirects from the workload", func() {
+			var redirectTargetHits atomic.Int32
+			target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				redirectTargetHits.Add(1)
+				_, _ = w.Write([]byte(`{"name":"redirected"}`))
+			}))
+			defer target.Close()
+			server := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusFound))
+			defer server.Close()
+
+			_, err := getAgentCard(newWorkloadHTTPClient(2*time.Second), server.URL)
+			Expect(err).To(MatchError(ContainSubstring("unexpected status")))
+			Expect(redirectTargetHits.Load()).To(BeZero())
 		})
 	})
 
