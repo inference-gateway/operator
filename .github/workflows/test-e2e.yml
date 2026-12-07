@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Clone the code
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@v7.1.0
@@ -56,11 +58,16 @@ jobs:
 
       - name: Install ctlptl
         run: |
+          set -euo pipefail
           CTLPTL_VERSION=0.9.6
-          curl -fsSL -o /tmp/ctlptl.tar.gz https://github.com/tilt-dev/ctlptl/releases/download/v${CTLPTL_VERSION}/ctlptl.${CTLPTL_VERSION}.linux.x86_64.tar.gz
-          tar -xzf /tmp/ctlptl.tar.gz
-          sudo mv ctlptl /usr/local/bin/
-          sudo chmod +x /usr/local/bin/ctlptl
+          CTLPTL_TARBALL=ctlptl.${CTLPTL_VERSION}.linux.x86_64.tar.gz
+          mkdir -p /tmp/ctlptl
+          cd /tmp/ctlptl
+          curl -fsSL -O https://github.com/tilt-dev/ctlptl/releases/download/v${CTLPTL_VERSION}/${CTLPTL_TARBALL}
+          curl -fsSL -O https://github.com/tilt-dev/ctlptl/releases/download/v${CTLPTL_VERSION}/checksums.txt
+          grep " ${CTLPTL_TARBALL}$" checksums.txt | sha256sum -c -
+          tar -xzf ${CTLPTL_TARBALL}
+          sudo install -m 0755 ctlptl /usr/local/bin/ctlptl
 
       - name: Verify k3d and ctlptl installation
         run: |
