@@ -18,7 +18,10 @@ package controller
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -276,6 +279,22 @@ var _ = Describe("GPU Controller", func() {
 		Expect(k8sClient.Get(context.Background(), nn, g)).To(Succeed())
 		Expect(g.Status.Phase).To(Equal(corev1alpha1.GPUPhaseFailed))
 		Expect(fake.provisionCount).To(Equal(0))
+	})
+})
+
+var _ = Describe("defaultCheckReady", func() {
+	It("does not follow redirects from the workload", func() {
+		var redirectTargetHits atomic.Int32
+		target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			redirectTargetHits.Add(1)
+		}))
+		defer target.Close()
+		server := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusFound))
+		defer server.Close()
+
+		err := defaultCheckReady(context.Background(), server.URL, "")
+		Expect(err).To(MatchError(ContainSubstring("returned status 302")))
+		Expect(redirectTargetHits.Load()).To(BeZero())
 	})
 })
 

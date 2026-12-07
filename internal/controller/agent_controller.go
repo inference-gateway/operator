@@ -284,7 +284,7 @@ func fetchAgentCard(agent *corev1alpha1.Agent, svc *corev1.Service) (*corev1alph
 	if svc == nil {
 		return nil, errors.New("service is nil")
 	}
-	httpClient := &http.Client{Timeout: agentCardFetchTimeout}
+	httpClient := newWorkloadHTTPClient(agentCardFetchTimeout)
 
 	var lastErr error
 	for _, url := range agentCardURLs(agent, svc) {
@@ -295,6 +295,18 @@ func fetchAgentCard(agent *corev1alpha1.Agent, svc *corev1.Service) (*corev1alph
 		lastErr = fmt.Errorf("%s: %w", url, err)
 	}
 	return nil, lastErr
+}
+
+// newWorkloadHTTPClient returns a client for calls to user workload endpoints.
+// It never follows redirects, so requests stay pinned to the host the operator
+// chose and a 3xx surfaces as a non-2xx response.
+func newWorkloadHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 // getAgentCard performs a single HTTP GET and JSON-decodes the response into a Card.
