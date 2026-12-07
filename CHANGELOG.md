@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.40.0](https://github.com/inference-gateway/operator/compare/v0.39.2...v0.40.0) (2026-12-07)
+
+### ✨ Features
+
+* **gateway:** add spec.telemetry.metrics.host ([#420](https://github.com/inference-gateway/operator/issues/420)) ([675c311](https://github.com/inference-gateway/operator/commit/675c31118dcfac3880e77d48a21f48471e3987ac)), closes [#417](https://github.com/inference-gateway/operator/issues/417)
+
+### 🐛 Bug Fixes
+
+* **controller:** stop following redirects from workload endpoints ([#419](https://github.com/inference-gateway/operator/issues/419)) ([efe3e45](https://github.com/inference-gateway/operator/commit/efe3e45833e18e2e91e3a2b3d4e4d54c01ab46be))
+
+### 👷 CI
+
+* drop persisted checkout creds and verify ctlptl checksum ([#418](https://github.com/inference-gateway/operator/issues/418)) ([f80b8fe](https://github.com/inference-gateway/operator/commit/f80b8feac01d9d3b3c6f65c067cde54cc955c47b))
+
 ## [0.39.2](https://github.com/inference-gateway/operator/compare/v0.39.1...v0.39.2) (2026-12-06)
 
 ### ♻️ Improvements
