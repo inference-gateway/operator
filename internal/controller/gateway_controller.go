@@ -378,6 +378,7 @@ const (
 	defaultTLSSecretName = "inference-gateway-tls"
 	defaultServerPort    = int32(8080)
 	defaultMetricsPort   = int32(9464)
+	allInterfacesHost    = "0.0.0.0"
 )
 
 // gatewayServerPort is the port the gateway process listens on, from
@@ -395,7 +396,18 @@ func gatewayServerHost(gateway *corev1alpha1.Gateway) string {
 	if gateway.Spec.Server != nil && gateway.Spec.Server.Host != "" {
 		return gateway.Spec.Server.Host
 	}
-	return "0.0.0.0"
+	return allInterfacesHost
+}
+
+// gatewayMetricsHost is the interface the gateway binds /metrics to, from
+// spec.telemetry.metrics.host. It defaults to all interfaces rather than
+// following spec.server.host, so the Service/ServiceMonitor scrape keeps
+// working when the API server is bound to a narrower interface.
+func gatewayMetricsHost(gateway *corev1alpha1.Gateway) string {
+	if gateway.Spec.Telemetry != nil && gateway.Spec.Telemetry.Metrics != nil && gateway.Spec.Telemetry.Metrics.Host != "" {
+		return gateway.Spec.Telemetry.Metrics.Host
+	}
+	return allInterfacesHost
 }
 
 // gatewayMetricsPort is the port the gateway serves /metrics on, from
@@ -821,10 +833,10 @@ func (r *GatewayReconciler) buildContainer(ctx context.Context, gateway *corev1a
 	}
 
 	if metricsEnabled(gateway) {
-		envVars = append(envVars, corev1.EnvVar{
-			Name:  "TELEMETRY_METRICS_PORT",
-			Value: strconv.Itoa(int(gatewayMetricsPort(gateway))),
-		})
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "TELEMETRY_METRICS_HOST", Value: gatewayMetricsHost(gateway)},
+			corev1.EnvVar{Name: "TELEMETRY_METRICS_PORT", Value: strconv.Itoa(int(gatewayMetricsPort(gateway)))},
+		)
 	}
 
 	if serverTLSEnabled(gateway) {

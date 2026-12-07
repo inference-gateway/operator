@@ -1581,6 +1581,27 @@ var _ = Describe("Gateway server and telemetry configuration", func() {
 		Expect(container.Ports).To(ContainElement(corev1.ContainerPort{ContainerPort: 9464, Name: "metrics"}))
 	})
 
+	It("binds metrics to all interfaces regardless of the server host", func() {
+		gw := gatewayWith(corev1alpha1.GatewaySpec{
+			Server: &corev1alpha1.ServerSpec{Host: "127.0.0.1"},
+			Telemetry: &corev1alpha1.TelemetrySpec{
+				Enabled: true,
+				Metrics: &corev1alpha1.MetricsSpec{Enabled: true},
+			},
+		})
+		Expect(containerOf(gw).Env).To(ContainElement(corev1.EnvVar{Name: "TELEMETRY_METRICS_HOST", Value: "0.0.0.0"}))
+	})
+
+	It("emits TELEMETRY_METRICS_HOST from spec.telemetry.metrics.host", func() {
+		gw := gatewayWith(corev1alpha1.GatewaySpec{
+			Telemetry: &corev1alpha1.TelemetrySpec{
+				Enabled: true,
+				Metrics: &corev1alpha1.MetricsSpec{Enabled: true, Host: "10.0.0.5"},
+			},
+		})
+		Expect(containerOf(gw).Env).To(ContainElement(corev1.EnvVar{Name: "TELEMETRY_METRICS_HOST", Value: "10.0.0.5"}))
+	})
+
 	It("emits TELEMETRY_TEAM_FROM_CLAIM only when it is set", func() {
 		gw := gatewayWith(corev1alpha1.GatewaySpec{
 			Telemetry: &corev1alpha1.TelemetrySpec{Enabled: true, TeamFromClaim: "team"},
