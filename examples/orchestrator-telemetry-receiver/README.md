@@ -10,6 +10,8 @@ An `Orchestrator` that runs an OTLP/HTTP receiver, and a `Gateway` that pushes i
 | `receiver.enabled: true` | Sets `INFER_TELEMETRY_RECEIVER_ADDRESS=0.0.0.0:<port>`, adds the container port and creates the `<name>-receiver` Service (port name `otlp-http`) |
 | `receiver.port` | The receiver and Service port (default `4318`) |
 
+The receiver alone is not work for the daemon. Without a channel, `spec.daemon.binding`, `spec.tools.schedule` or a daemon switch in `spec.env`, the Orchestrator is rejected with `Ready=False` and reason `InvalidSpec`, and no Deployment or receiver Service is created. This example sets `spec.tools.schedule: true` so the daemon runs the scheduler.
+
 Disabling the receiver removes the `<name>-receiver` Service again. Enabling the receiver together with `spec.channels` sets the `ReceiverPortContention` condition, because agent subprocesses spawned by the daemon contend for the receiver port.
 
 ## Prerequisites
@@ -37,6 +39,14 @@ Disabling the receiver removes the `<name>-receiver` Service again. Enabling the
    kubectl get svc orchestrator-receiver -n orchestrator
    kubectl get deployment orchestrator -n orchestrator \
      -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}' | grep RECEIVER
+   ```
+
+   Expected output:
+
+   ```text
+   NAME                    TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+   orchestrator-receiver   ClusterIP   10.43.x.x      <none>        4318/TCP   10s
+   INFER_TELEMETRY_RECEIVER_ADDRESS=0.0.0.0:4318
    ```
 
 4. Send a request through the Gateway so it emits a span:
