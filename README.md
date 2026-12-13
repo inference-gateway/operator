@@ -1388,12 +1388,17 @@ kubectl delete -f https://github.com/inference-gateway/operator/releases/latest/
 
 The recommended way to get a complete toolchain is via the project's [Flox](https://flox.dev) environment - `flox activate` provides Go, `task`, `kubectl`, `kubebuilder`, `kustomize`, `golangci-lint`, `k3d`, `ctlptl`, `gh`, and `prettier` at the pinned versions used by CI. See [CONTRIBUTING.md](CONTRIBUTING.md#setting-up-your-environment) for alternatives (flox environment or manual install).
 
+The Flox environment does not provide `helm`. Install it separately - `task cluster:create` uses it to install cert-manager and Envoy Gateway.
+
 If installing manually:
 
 - Task runner (`task`)
 - Go 1.27+
 - Docker
-- k3d (via `ctlptl`) or similar local Kubernetes cluster
+- `prettier` - `task manifests` formats the generated YAML with it, so `task build` and `task run` need it
+- `helm`, `kubectl` and `ctlptl` - used by `task cluster:create`
+- `golangci-lint` - used by `task lint`
+- k3d - `task deploy` and `task test:e2e` require the k3d cluster `k3d-dev` created by `task cluster:create` (see `Cluster.yaml`). Other local clusters are not supported.
 
 ### Development Workflow
 
