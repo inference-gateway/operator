@@ -100,6 +100,7 @@ The `Gateway` CRD supports the following key configuration areas:
 - **Min/Max Replicas**: Configurable scaling boundaries
 - **Multiple Metrics**: CPU utilization, memory utilization, custom metrics support
 - **Stabilization Windows**: Fine-tuned scaling behavior control
+- See [`examples/gateway-with-hpa/`](examples/gateway-with-hpa/) for `spec.hpa`
 
 ### Observability (Telemetry)
 
@@ -180,7 +181,7 @@ name outside the list above is skipped - it is left out of
 
 ### Networking
 
-- **Service**: Kubernetes Service configuration (ClusterIP, NodePort, LoadBalancer)
+- **Service**: Kubernetes Service configuration (ClusterIP, NodePort, LoadBalancer) via `spec.service.type`, `port` and `annotations` - see [`examples/gateway-with-service/`](examples/gateway-with-service/)
 - **Routing**: Kubernetes Gateway API (`gateway.networking.k8s.io/v1`) - operator-managed `Gateway` + `HTTPRoute`, or attach to a platform-team-managed shared `Gateway` via `parentRefs`
 - **TLS**: Listener-level TLS termination via cert-manager (Gateway API integration)
 
@@ -1233,6 +1234,8 @@ Each example shows one feature. `kubectl explain gateway.core.inference-gateway.
 - [`examples/gateway-with-guardrails/`](examples/gateway-with-guardrails/) - OPA/Rego guardrails (`spec.guardrails`)
 - [`examples/gateway-with-mtls/`](examples/gateway-with-mtls/) - server TLS, inbound and outbound mutual TLS (`spec.server.tls`, `spec.client.tls`)
 - [`examples/gateway-with-model-routing/`](examples/gateway-with-model-routing/) - model aliases with round-robin routing (`spec.routing`)
+- [`examples/gateway-with-hpa/`](examples/gateway-with-hpa/) - HorizontalPodAutoscaler scaling (`spec.hpa`)
+- [`examples/gateway-with-service/`](examples/gateway-with-service/) - Service type, port and annotations (`spec.service`)
 - [`examples/agent-with-mcp/`](examples/agent-with-mcp/) - an Agent's MCP client (`spec.mcp`) and advertised URL (`spec.card.url`)
 - [`examples/orchestrator-telemetry-receiver/`](examples/orchestrator-telemetry-receiver/) - an Orchestrator OTLP receiver (`spec.telemetry.receiver`)
 
@@ -1454,6 +1457,17 @@ curl http://my-gateway:9464/metrics
 # - llm_request_duration_seconds: Request latency histograms
 # - llm_latency_*: Detailed timing breakdowns
 ```
+
+```yaml
+telemetry:
+  enabled: true
+  metrics:
+    enabled: true
+    host: "0.0.0.0"
+    port: 9464
+```
+
+`host` is the interface the metrics endpoint binds to, emitted as `TELEMETRY_METRICS_HOST`. It defaults to `0.0.0.0` and only applies to `Gateway` - `Agent` and `Orchestrator` ignore it. The default keeps the metrics Service port reachable when `spec.server.host` is narrower, for example `spec.server.host: 127.0.0.1` behind a sidecar proxy that owns inbound API traffic while Prometheus still scrapes the pod directly. Set it to `127.0.0.1` only if metrics should stay pod-local as well.
 
 **Distributed Tracing:**
 

@@ -1,0 +1,36 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: inference-gateway
+  labels:
+    inference-gateway.com/managed: "true"
+---
+apiVersion: core.inference-gateway.com/v1alpha1
+kind: Gateway
+metadata:
+  name: nodeport-gateway
+  namespace: inference-gateway
+spec:
+  service:
+    type: NodePort
+    port: 9090
+    annotations:
+      example.com/team: platform
+  providers:
+    - name: openai
+      env:
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: openai-secret
+              key: api_key
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: openai-secret
+  namespace: inference-gateway
+type: Opaque
+stringData:
+  api_key: ""
