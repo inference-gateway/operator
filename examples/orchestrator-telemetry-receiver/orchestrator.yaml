@@ -15,6 +15,11 @@ spec:
     url: http://inference-gateway.inference-gateway.svc.cluster.local:8080
   agent:
     model: deepseek/deepseek-v4-flash
+  # The receiver alone is not work for the daemon - the scheduler gives it
+  # something to run. Channels would also work, but contend for the receiver port.
+  tools:
+    enabled: true
+    schedule: true
   telemetry:
     # Required - with telemetry disabled the receiver address is not passed to
     # the daemon even though the Service below is still created.
