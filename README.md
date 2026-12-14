@@ -886,7 +886,6 @@ metadata:
   namespace: inference-gateway
 spec:
   replicas: 3
-  image: "ghcr.io/inference-gateway/inference-gateway:0.23.6"
   environment: production
 
   auth:
