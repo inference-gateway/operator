@@ -1176,7 +1176,8 @@ spec:
 ```
 
 **MCP servers by URL** - `spec.mcp.servers` lists servers the pod reaches by URL, each with a `name`,
-a `url` and optional `headers`, as a `Gateway`'s do. They are written into the pod's `mcp.yaml` with or
+a `url` and optional `headers`, `includeTools`, `excludeTools` and `timeoutSeconds`. These four extras are
+Orchestrator-only - a `Gateway`'s `spec.mcp.servers` entry takes only `name` and `url`. The servers are written into the pod's `mcp.yaml` with or
 without discovery. Header values are written as given, so a `${VAR}` stays a reference the infer CLI in
 the pod expands from its environment. Fill it from a Secret through `spec.env`, and never put a secret
 value in a header:
