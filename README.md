@@ -56,7 +56,7 @@ The operator follows cloud-native best practices and provides a unified control 
 
 **🤖 Supported AI Providers:**
 
-- Anthropic • Cloudflare • Cohere • DeepSeek • ElevenLabs • Google • Groq • llama.cpp • Local • MiniMax • Mirelo • Mistral • Moonshot • NVIDIA • Ollama • Ollama Cloud • OpenAI • Webwright • Z.ai
+- Anthropic • Cloudflare • Cohere • DeepSeek • ElevenLabs • Google • GreenPT • Groq • llama.cpp • Local • MiniMax • Mirelo • Mistral • Moonshot • NVIDIA • Ollama • Ollama Cloud • OpenAI • Webwright • Z.ai
 
 **☸️ Kubernetes Native:**
 
@@ -141,6 +141,7 @@ so it never drifts from the gateway:
 | `deepseek` | Cost-effective reasoning models |
 | `elevenlabs` | Speech and audio models |
 | `google` | Google AI / Gemini |
+| `greenpt` | GreenPT |
 | `groq` | Fast inference with open models |
 | `llamacpp` | llama.cpp server |
 | `local` | Built-in engines inside the gateway pod (`local/qwen3-tts`, `local/whisper-tiny`) |

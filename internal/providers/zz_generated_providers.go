@@ -31,6 +31,7 @@ var SupportedProviders = []string{
 	"deepseek",
 	"elevenlabs",
 	"google",
+	"greenpt",
 	"groq",
 	"llamacpp",
 	"local",
